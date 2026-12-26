@@ -67,6 +67,20 @@ fun SettingsScreen(
         }
         item {
             Section(tr("خيارات HDR", "HDR options")) {
+                InfoRow(
+                    tr("مساحة HDR عند أعلى سطوع", "HDR headroom at max brightness"),
+                    tr("يخفّض سطوع SDR أثناء عرض HDR حتى تبقى الإضاءات أسطع منه. لا يرفع ذروة الشاشة.", "Dims SDR while HDR is on screen so highlights stay brighter than it. The screen's peak is not raised."),
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    val choices = listOf(0, 125, 150, 200)
+                    choices.forEachIndexed { index, value ->
+                        SegmentedButton(
+                            selected = state.headroom == value,
+                            onClick = { update(state.copy(headroom = value)) },
+                            shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+                        ) { Text(if (value == 0) tr("إيقاف", "Off") else "\u200E${value / 100.0}×") }
+                    }
+                }
                 SwitchRow(tr("وضع سينما", "Cinema mode"), tr("محسّن الفيديو من سامسونج للتطبيقات المختارة", "Samsung video enhancer for selected apps"), state.cinema) {
                     update(state.copy(cinema = it))
                 }
@@ -133,7 +147,7 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About")) {
-                InfoRow("A36 HDR", tr("الإصدار 4.0", "Version 4.0"))
+                InfoRow("A36 HDR", tr("الإصدار 5.0", "Version 5.0"))
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },

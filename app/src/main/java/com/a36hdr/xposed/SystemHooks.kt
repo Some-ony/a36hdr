@@ -33,6 +33,7 @@ object SystemHooks {
         hookMonitorStart(classLoader)
         hookSmallLayer(classLoader)
         hookLowPower(classLoader)
+        hookHeadroom(classLoader)
     }
 
     private fun selected(state: Config.State) = state.enabled && topPackage?.let { it in state.apps } == true
@@ -96,6 +97,46 @@ object SystemHooks {
                     guarded("recalculateMode after") {
                         if (param.getObjectExtra("restore") == true) {
                             XposedHelpers.setBooleanField(param.thisObject, "mLowPowerMode", true)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    /**
+     * HDR output is clamped to the maximum backlight, so at full brightness HDR equals SDR.
+     * Lowering SDR white while an HDR layer is shown leaves room above it for highlights.
+     */
+    private fun hookHeadroom(cl: ClassLoader) = safeHook("HdrBrightnessModifier.apply") {
+        XposedHelpers.findAndHookMethod(
+            MODIFIER, cl, "apply",
+            "android.hardware.display.DisplayManagerInternal\$DisplayPowerRequest",
+            "com.android.server.display.DisplayBrightnessState\$Builder",
+            object : XC_MethodHook() {
+                private var lastCap = -1f
+
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    guarded("headroom") {
+                        val state = HookPrefs.read()
+                        if (state.headroom <= 100 || !selected(state)) return
+                        val modifier = param.thisObject
+                        val mode = XposedHelpers.getObjectField(modifier, "mMode")?.toString()
+                        if (mode == null || mode == "NO_HDR") return
+                        val config = XposedHelpers.getObjectField(modifier, "mDisplayDeviceConfig") ?: return
+                        val maxNits = XposedHelpers.callMethod(config, "getNitsFromBacklight", 1f) as Float
+                        if (!(maxNits > 0f)) return
+                        val capNits = maxNits * 100f / state.headroom
+                        val backlight = XposedHelpers.callMethod(config, "getBacklightFromNits", capNits) as Float
+                        val cap = XposedHelpers.callMethod(config, "getBrightnessFromBacklight", backlight) as Float
+                        val builder = param.args[1]
+                        val brightness = XposedHelpers.getFloatField(builder, "mBrightness")
+                        if (cap > 0f && brightness > cap) {
+                            XposedHelpers.setFloatField(builder, "mBrightness", cap)
+                            if (cap != lastCap) {
+                                lastCap = cap
+                                logI("headroom: SDR $brightness -> $cap (max $maxNits nits, $topPackage)")
+                            }
                         }
                     }
                 }

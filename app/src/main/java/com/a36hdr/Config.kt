@@ -18,6 +18,8 @@ object Config {
         val windowHdr: Boolean = true,
         val hdr10Plus: Boolean = false,
         val cinema: Boolean = false,
+        /** HDR/SDR ratio kept free at high brightness, in percent. 0 = off. */
+        val headroom: Int = 0,
     ) {
         fun writeTo(editor: SharedPreferences.Editor) {
             editor.putBoolean("enabled", enabled)
@@ -28,6 +30,7 @@ object Config {
                 .putBoolean("window_hdr", windowHdr)
                 .putBoolean("hdr10plus", hdr10Plus)
                 .putBoolean("cinema", cinema)
+                .putInt("headroom", headroom)
         }
 
         companion object {
@@ -40,6 +43,7 @@ object Config {
                 windowHdr = p.getBoolean("window_hdr", true),
                 hdr10Plus = p.getBoolean("hdr10plus", false),
                 cinema = p.getBoolean("cinema", false),
+                headroom = p.getInt("headroom", 0),
             )
         }
     }
