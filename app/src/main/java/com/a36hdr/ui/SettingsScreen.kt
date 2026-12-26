@@ -2,9 +2,14 @@
 
 package com.a36hdr.ui
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -18,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.a36hdr.Config
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +39,7 @@ fun SettingsScreen(
     updateUi: (UiSettings) -> Unit,
     notify: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var killed by remember { mutableStateOf(false) }
     var rooted by remember { mutableStateOf(false) }
@@ -45,26 +53,42 @@ fun SettingsScreen(
 
     Page {
         item {
-            Section("خيارات HDR") {
-                SwitchRow("سطوع HDR للفيديو الصغير", "فيديو أقل من نصف الشاشة يأخذ رفع السطوع", state.smallLayerBoost) {
+            Section("Language / اللغة") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    listOf(false to "العربية", true to "English").forEachIndexed { index, (english, name) ->
+                        SegmentedButton(
+                            selected = ui.english == english,
+                            onClick = { updateUi(ui.copy(english = english)) },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                        ) { Text(name) }
+                    }
+                }
+            }
+        }
+        item {
+            Section(tr("خيارات HDR", "HDR options")) {
+                SwitchRow(tr("وضع سينما", "Cinema mode"), tr("محسّن الفيديو من سامسونج للتطبيقات المختارة", "Samsung video enhancer for selected apps"), state.cinema) {
+                    update(state.copy(cinema = it))
+                }
+                SwitchRow(tr("سطوع HDR للفيديو الصغير", "HDR boost for small video"), tr("فيديو أقل من نصف الشاشة يأخذ رفع السطوع", "Video under half the screen still gets the boost"), state.smallLayerBoost) {
                     update(state.copy(smallLayerBoost = it))
                 }
-                SwitchRow("HDR مع توفير الطاقة", "يستهلك بطارية أكثر", state.lowPowerBoost) {
+                SwitchRow(tr("HDR مع توفير الطاقة", "HDR during power saving"), tr("يستهلك بطارية أكثر", "Uses more battery"), state.lowPowerBoost) {
                     update(state.copy(lowPowerBoost = it))
                 }
-                SwitchRow("تأثير mDNIe HDR", "تحسين ألوان من سامسونج، ليس HDR حقيقياً", state.mdnie) {
+                SwitchRow(tr("تأثير mDNIe HDR", "mDNIe HDR effect"), tr("تحسين ألوان من سامسونج، ليس HDR حقيقياً", "Samsung colour enhancement, not real HDR"), state.mdnie) {
                     update(state.copy(mdnie = it))
                 }
-                SwitchRow("وضع HDR للنافذة", "يسري بعد إعادة فتح التطبيق", state.windowHdr) {
+                SwitchRow(tr("وضع HDR للنافذة", "HDR window mode"), tr("يسري بعد إعادة فتح التطبيق", "Applies after reopening the app"), state.windowHdr) {
                     update(state.copy(windowHdr = it))
                 }
-                SwitchRow("الإعلان عن HDR10+", "تجريبي: الشاشة لا تدعمه أصلاً", state.hdr10Plus) {
+                SwitchRow(tr("الإعلان عن HDR10+", "Report HDR10+"), tr("تجريبي: الشاشة لا تدعمه أصلاً", "Experimental: the display does not support it"), state.hdr10Plus) {
                     update(state.copy(hdr10Plus = it))
                 }
             }
         }
         item {
-            Section("المظهر") {
+            Section(tr("المظهر", "Appearance")) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     ThemeMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
@@ -74,14 +98,14 @@ fun SettingsScreen(
                         ) { Text(mode.label) }
                     }
                 }
-                SwitchRow("ألوان ديناميكية", "من خلفية الشاشة", ui.dynamicColor) { updateUi(ui.copy(dynamicColor = it)) }
+                SwitchRow(tr("ألوان ديناميكية", "Dynamic colour"), tr("من خلفية الشاشة", "From your wallpaper"), ui.dynamicColor) { updateUi(ui.copy(dynamicColor = it)) }
             }
         }
         item {
-            Section("الأمان") {
+            Section(tr("الأمان", "Safety")) {
                 SwitchRow(
-                    "إيقاف الطوارئ",
-                    if (rooted) "يمنع كل الـ hooks بعد إعادة التشغيل" else "يحتاج صلاحية root",
+                    tr("إيقاف الطوارئ", "Kill switch"),
+                    if (rooted) tr("يمنع كل الـ hooks بعد إعادة التشغيل", "Blocks all hooks after a reboot") else tr("يحتاج صلاحية root", "Needs root"),
                     killed,
                     enabled = rooted,
                 ) { on ->
@@ -92,25 +116,40 @@ fun SettingsScreen(
                     }
                 }
                 OutlinedButton(onClick = { askReboot = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Text("إعادة تشغيل الهاتف")
+                    Text(tr("إعادة تشغيل الهاتف", "Reboot phone"))
                 }
                 OutlinedButton(onClick = { askReset = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Text("استعادة الإعدادات الافتراضية")
+                    Text(tr("استعادة الإعدادات الافتراضية", "Restore default settings"))
                 }
             }
         }
         item {
-            Section("دليل سريع") {
-                InfoRow("1. LSPosed", "فعّل الموديول وحدّد «إطار النظام» و A36 HDR وتطبيقاتك، ثم أعد التشغيل.")
-                InfoRow("2. التطبيقات", "حدّدها هنا أيضاً. شغّل المفتاح الرئيسي.")
-                InfoRow("3. الفحص", "أطفئ توفير الطاقة، ثم استخدم شاشة الفحص مع فيديو HDR.")
-                InfoRow("حدود الموديول", "لا يحوّل SDR إلى HDR حقيقي، ولا يضيف Dolby Vision.")
+            Section(tr("دليل سريع", "Quick guide")) {
+                InfoRow("1. LSPosed", tr("فعّل الموديول وحدّد «إطار النظام» و A36 HDR وتطبيقاتك، ثم أعد التشغيل.", "Enable the module, tick System Framework, A36 HDR and your apps, then reboot."))
+                InfoRow(tr("2. التطبيقات", "2. Apps"), tr("حدّدها هنا أيضاً. شغّل المفتاح الرئيسي.", "Select them here too, and turn on the main switch."))
+                InfoRow(tr("3. الفحص", "3. Check"), tr("أطفئ توفير الطاقة، ثم استخدم شاشة الفحص مع فيديو HDR.", "Turn off power saving, then use the Check screen with an HDR video."))
+                InfoRow(tr("حدود الموديول", "Limits"), tr("لا يحوّل SDR إلى HDR حقيقي، ولا يضيف Dolby Vision.", "It cannot turn SDR into real HDR or add Dolby Vision."))
+            }
+        }
+        item {
+            Section(tr("حول", "About")) {
+                InfoRow("A36 HDR", tr("الإصدار 4.0", "Version 4.0"))
+                ListItem(
+                    headlineContent = { Text("Telegram") },
+                    supportingContent = { Text("\u200E@asaadkhy") },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/asaadkhy"))
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { notify(tr("لا يوجد تطبيق يفتح الرابط", "No app can open the link")) }
+                    },
+                )
             }
         }
     }
 
     if (askReboot) {
-        ConfirmDialog("إعادة التشغيل", "سيعاد تشغيل الهاتف الآن.", { askReboot = false }) {
+        ConfirmDialog(tr("إعادة التشغيل", "Reboot"), tr("سيعاد تشغيل الهاتف الآن.", "The phone will reboot now."), { askReboot = false }) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) { root("svc power reboot") }
                 if (!result.ok) notify(result.output)
@@ -118,7 +157,7 @@ fun SettingsScreen(
         }
     }
     if (askReset) {
-        ConfirmDialog("استعادة الافتراضي", "تُعاد خيارات HDR وتبقى التطبيقات المحددة.", { askReset = false }) {
+        ConfirmDialog(tr("استعادة الافتراضي", "Restore defaults"), tr("تُعاد خيارات HDR وتبقى التطبيقات المحددة.", "HDR options are reset; selected apps are kept."), { askReset = false }) {
             update(Config.State(enabled = state.enabled, apps = state.apps))
         }
     }

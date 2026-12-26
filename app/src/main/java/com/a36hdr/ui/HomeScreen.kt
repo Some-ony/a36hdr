@@ -37,7 +37,7 @@ private fun StatusLine(ok: Boolean, text: String) {
     Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            contentDescription = if (ok) "يعمل" else "لا يعمل",
+            contentDescription = if (ok) tr("يعمل", "OK") else tr("لا يعمل", "Not working"),
             tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             modifier = Modifier.size(20.dp),
         )
@@ -81,10 +81,10 @@ fun HomeScreen(
                         Text("HDR", style = MaterialTheme.typography.displaySmall)
                         Text(
                             when {
-                                !state.enabled -> "متوقف"
-                                !ready -> "مفعّل، لكن الموديول غير جاهز"
-                                state.apps.isEmpty() -> "مفعّل، لم تختر تطبيقات بعد"
-                                else -> "مفعّل لـ ${state.apps.size} من التطبيقات"
+                                !state.enabled -> tr("متوقف", "Off")
+                                !ready -> tr("مفعّل، لكن الموديول غير جاهز", "On, but the module is not ready")
+                                state.apps.isEmpty() -> tr("مفعّل، لم تختر تطبيقات بعد", "On, no apps selected yet")
+                                else -> tr("مفعّل لـ ${state.apps.size} من التطبيقات", "On for ${state.apps.size} apps")
                             },
                         )
                     }
@@ -93,13 +93,13 @@ fun HomeScreen(
             }
         }
         item {
-            Section("حالة الموديول") {
-                StatusLine(module, "مفعّل في LSPosed على هذا التطبيق")
-                StatusLine(shared, "الإعدادات مقروءة للـ hooks")
-                StatusLine(system, "hooks النظام تعمل (بعد الإقلاع بنحو 30 ثانية)")
+            Section(tr("حالة الموديول", "Module status")) {
+                StatusLine(module, tr("مفعّل في LSPosed على هذا التطبيق", "Enabled in LSPosed for this app"))
+                StatusLine(shared, tr("الإعدادات مقروءة للـ hooks", "Settings readable by hooks"))
+                StatusLine(system, tr("hooks النظام تعمل (بعد الإقلاع بنحو 30 ثانية)", "System hooks running (about 30 s after boot)"))
                 if (!ready) {
                     Text(
-                        "فعّل الموديول في LSPosed، وحدّد «إطار النظام» و A36 HDR، ثم أعد التشغيل.",
+                        tr("فعّل الموديول في LSPosed، وحدّد «إطار النظام» و A36 HDR، ثم أعد التشغيل.", "Enable the module in LSPosed, tick System Framework and A36 HDR, then reboot."),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -107,13 +107,13 @@ fun HomeScreen(
             }
         }
         item {
-            Section("الشاشة الآن") {
+            Section(tr("الشاشة الآن", "Display now")) {
                 info.forEach { (name, value) -> InfoRow(name, value) }
             }
         }
         item {
             FilledTonalButton(onClick = openApps, modifier = Modifier.fillMaxWidth()) {
-                Text("اختيار التطبيقات")
+                Text(tr("اختيار التطبيقات", "Choose apps"))
             }
         }
     }

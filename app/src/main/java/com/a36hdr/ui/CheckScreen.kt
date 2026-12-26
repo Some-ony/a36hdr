@@ -23,12 +23,12 @@ import kotlinx.coroutines.withContext
 
 private fun verdict(check: HdrCheck): String = when {
     check.error != null -> check.error
-    check.layers == null -> "تعذرت قراءة SurfaceFlinger."
-    check.layers == 0 -> "لا توجد طبقة HDR على الشاشة. تأكد أن الفيديو نفسه HDR."
-    check.mode == "NO_HDR" && check.lowPower == true -> "هناك طبقة HDR، لكن توفير الطاقة يمنع رفع السطوع."
-    check.mode == "NO_HDR" -> "هناك طبقة HDR، لكن السطوع غير مرفوع (فيديو صغير؟)."
-    check.mode == null -> "هناك طبقة HDR، ووضع السطوع غير معروف."
-    else -> "HDR يعمل ورفع السطوع مفعّل."
+    check.layers == null -> tr("تعذرت قراءة SurfaceFlinger.", "Could not read SurfaceFlinger.")
+    check.layers == 0 -> tr("لا توجد طبقة HDR على الشاشة. تأكد أن الفيديو نفسه HDR.", "No HDR layer on screen. Make sure the video itself is HDR.")
+    check.mode == "NO_HDR" && check.lowPower == true -> tr("هناك طبقة HDR، لكن توفير الطاقة يمنع رفع السطوع.", "HDR layer found, but power saving blocks the brightness boost.")
+    check.mode == "NO_HDR" -> tr("هناك طبقة HDR، لكن السطوع غير مرفوع (فيديو صغير؟).", "HDR layer found, but brightness is not boosted (small video?).")
+    check.mode == null -> tr("هناك طبقة HDR، ووضع السطوع غير معروف.", "HDR layer found, brightness mode unknown.")
+    else -> tr("HDR يعمل ورفع السطوع مفعّل.", "HDR is working and the brightness boost is on.")
 }
 
 @Composable
@@ -41,15 +41,15 @@ fun CheckScreen() {
     LaunchedEffect(Unit) {
         caps = withContext(Dispatchers.IO) {
             val mdnie = root("cat /sys/class/mdnie/mdnie/hdr").output.trim()
-            displayInfo(context) + ("حالة mDNIe" to mdnie) + decoderInfo()
+            displayInfo(context) + (tr("حالة mDNIe", "mDNIe state") to mdnie) + decoderInfo()
         }
     }
 
     Page {
         item {
-            Section("هل HDR يعمل الآن؟") {
+            Section(tr("هل HDR يعمل الآن؟", "Is HDR working now?")) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text("اضغط الزر، ثم انتقل خلال 10 ثوان إلى فيديو HDR وشغّله، وبعدها ارجع إلى هنا.")
+                    Text(tr("اضغط الزر، ثم انتقل خلال 10 ثوان إلى فيديو HDR وشغّله، وبعدها ارجع إلى هنا.", "Press the button, switch to an HDR video within 10 seconds and play it, then come back."))
                     Button(
                         enabled = !running,
                         onClick = {
@@ -61,17 +61,19 @@ fun CheckScreen() {
                             }
                         },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    ) { Text(if (running) "جارٍ الفحص..." else "ابدأ الفحص") }
+                    ) { Text(if (running) tr("جارٍ الفحص...", "Checking...") else tr("ابدأ الفحص", "Start check")) }
                     if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
                     check?.let {
                         Text(verdict(it), style = MaterialTheme.typography.titleMedium)
-                        Text("طبقات HDR: ${it.layers ?: "?"}  |  وضع السطوع: ${it.mode ?: "?"}")
+                        val layers = it.layers ?: "?"
+                        val mode = it.mode ?: "?"
+                        Text(tr("طبقات HDR: $layers  |  وضع السطوع: $mode", "HDR layers: $layers  |  Brightness mode: $mode"))
                     }
                 }
             }
         }
         item {
-            Section("قدرات العتاد") {
+            Section(tr("قدرات العتاد", "Hardware capabilities")) {
                 if (caps.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
                 caps.forEach { (name, value) -> InfoRow(name, value) }
             }

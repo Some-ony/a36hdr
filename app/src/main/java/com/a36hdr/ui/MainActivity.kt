@@ -35,12 +35,14 @@ import androidx.compose.ui.platform.LocalContext
 import com.a36hdr.Config
 import kotlinx.coroutines.launch
 
-private enum class Tab(val title: String, val icon: ImageVector) {
-    HOME("الرئيسية", Icons.Filled.Home),
-    APPS("التطبيقات", Icons.Filled.Menu),
-    CHECK("الفحص", Icons.Filled.CheckCircle),
-    LOGS("السجلات", Icons.AutoMirrored.Filled.List),
-    SETTINGS("الإعدادات", Icons.Filled.Settings),
+private enum class Tab(private val ar: String, private val en: String, val icon: ImageVector) {
+    HOME("الرئيسية", "Home", Icons.Filled.Home),
+    APPS("التطبيقات", "Apps", Icons.Filled.Menu),
+    CHECK("الفحص", "Check", Icons.Filled.CheckCircle),
+    LOGS("السجلات", "Logs", Icons.AutoMirrored.Filled.List),
+    SETTINGS("الإعدادات", "Settings", Icons.Filled.Settings);
+
+    val title get() = tr(ar, en)
 }
 
 class MainActivity : ComponentActivity() {
@@ -50,6 +52,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             var ui by remember { mutableStateOf(UiSettings.load(context)) }
+
             A36Theme(ui) {
                 val (prefs, shared) = remember { openPrefs(context) }
                 var state by remember { mutableStateOf(Config.State.from(prefs)) }
@@ -84,7 +87,7 @@ class MainActivity : ComponentActivity() {
                             Tab.APPS -> AppsScreen(state, update, notify)
                             Tab.CHECK -> CheckScreen()
                             Tab.LOGS -> LogsScreen()
-                            Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; it.save(context) }, notify)
+                            Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify)
                         }
                     }
                 }

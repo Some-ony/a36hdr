@@ -17,6 +17,7 @@ object Config {
         val mdnie: Boolean = false,
         val windowHdr: Boolean = true,
         val hdr10Plus: Boolean = false,
+        val cinema: Boolean = false,
     ) {
         fun writeTo(editor: SharedPreferences.Editor) {
             editor.putBoolean("enabled", enabled)
@@ -26,6 +27,7 @@ object Config {
                 .putBoolean("mdnie", mdnie)
                 .putBoolean("window_hdr", windowHdr)
                 .putBoolean("hdr10plus", hdr10Plus)
+                .putBoolean("cinema", cinema)
         }
 
         companion object {
@@ -37,6 +39,7 @@ object Config {
                 mdnie = p.getBoolean("mdnie", false),
                 windowHdr = p.getBoolean("window_hdr", true),
                 hdr10Plus = p.getBoolean("hdr10plus", false),
+                cinema = p.getBoolean("cinema", false),
             )
         }
     }

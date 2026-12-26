@@ -12,15 +12,25 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import java.util.Locale
 
-enum class ThemeMode(val label: String) { SYSTEM("النظام"), LIGHT("فاتح"), DARK("داكن") }
+enum class ThemeMode(private val ar: String, private val en: String) {
+    SYSTEM("النظام", "System"), LIGHT("فاتح", "Light"), DARK("داكن", "Dark");
+
+    val label get() = tr(ar, en)
+}
 
 /** Look-and-feel only; kept apart from the settings that the hooks read. */
-data class UiSettings(val theme: ThemeMode = ThemeMode.SYSTEM, val dynamicColor: Boolean = true) {
+data class UiSettings(
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
+    val english: Boolean = false,
+) {
     fun save(context: Context) {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit()
             .putString("theme", theme.name)
             .putBoolean("dynamic", dynamicColor)
+            .putBoolean("english", english)
             .apply()
     }
 
@@ -28,7 +38,9 @@ data class UiSettings(val theme: ThemeMode = ThemeMode.SYSTEM, val dynamicColor:
         fun load(context: Context): UiSettings {
             val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
             val theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) }
-            return UiSettings(theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true))
+            val english = prefs.getBoolean("english", Locale.getDefault().language != "ar")
+            Lang.english = english
+            return UiSettings(theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true), english)
         }
     }
 }
@@ -48,6 +60,7 @@ fun A36Theme(ui: UiSettings, content: @Composable () -> Unit) {
         else -> lightColorScheme()
     }
     MaterialTheme(colorScheme = colors) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, content = content)
+        val direction = if (Lang.english) LayoutDirection.Ltr else LayoutDirection.Rtl
+        CompositionLocalProvider(LocalLayoutDirection provides direction, content = content)
     }
 }

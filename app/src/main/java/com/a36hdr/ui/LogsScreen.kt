@@ -65,25 +65,25 @@ fun LogsScreen() {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(selected = errorsOnly, onClick = { errorsOnly = !errorsOnly }, label = { Text("الأخطاء فقط") })
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, "تحديث") }
+            FilterChip(selected = errorsOnly, onClick = { errorsOnly = !errorsOnly }, label = { Text(tr("الأخطاء فقط", "Errors only")) })
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, tr("تحديث", "Refresh")) }
             IconButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
-                context.startActivity(Intent.createChooser(send, "مشاركة السجلات"))
-            }) { Icon(Icons.Filled.Share, "مشاركة") }
+                context.startActivity(Intent.createChooser(send, tr("مشاركة السجلات", "Share logs")))
+            }) { Icon(Icons.Filled.Share, tr("مشاركة", "Share")) }
             IconButton(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { root("logcat -c") }
                     refresh++
                 }
-            }) { Icon(Icons.Filled.Delete, "مسح سجل الجهاز") }
+            }) { Icon(Icons.Filled.Delete, tr("مسح سجل الجهاز", "Clear device log")) }
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText(Config.TAG, lines.joinToString("\n")))
-            }) { Text("نسخ") }
+            }) { Text(tr("نسخ", "Copy")) }
         }
-        if (lines.isEmpty()) Text("لا توجد سجلات", Modifier.padding(16.dp))
+        if (lines.isEmpty()) Text(tr("لا توجد سجلات", "No logs"), Modifier.padding(16.dp))
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 items(lines) { line ->

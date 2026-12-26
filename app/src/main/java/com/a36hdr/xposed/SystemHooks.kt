@@ -21,6 +21,10 @@ object SystemHooks {
     private const val OVERRIDE = "com.android.server.display.plugin.types.HdrBoostOverride"
     private const val DATA = "com.android.server.display.config.HdrBrightnessData"
 
+    // SemMdnieManager.CONTENT_MODE_VIDEO_ENHANCER and CONTENT_MODE_VIDEO.
+    private const val VIDEO_ENHANCER = 14
+    private const val VIDEO = 1
+
     /** Written by the monitor thread, read by the brightness hooks. */
     @Volatile
     private var topPackage: String? = null
@@ -106,6 +110,10 @@ object SystemHooks {
         private var mdnieOn = false
         private var heartbeatDone = false
 
+        /** Content mode to put back when the cinema mode ends; null while it is off. */
+        private var previousMode: Int? = null
+        private var cinemaMode = VIDEO_ENHANCER
+
         fun start() {
             thread.start()
             handler = Handler(thread.looper)
@@ -136,6 +144,31 @@ object SystemHooks {
 
             val wanted = state.mdnie && selected(state)
             if (wanted != mdnieOn) setMdnie(wanted)
+
+            guarded("cinema mode") { updateCinema(state.cinema && selected(state)) }
+        }
+
+        @Suppress("WrongConstant")
+        private fun updateCinema(wanted: Boolean) {
+            val previous = previousMode
+            if (!wanted && previous == null) return
+            val mdnie: Any = context.getSystemService("mDNIe") ?: return
+            val current = XposedHelpers.callMethod(mdnie, "getContentMode") as Int
+            if (!wanted) {
+                previousMode = null
+                XposedHelpers.callMethod(mdnie, "setContentMode", previous)
+                logI("cinema off, content mode $previous")
+                return
+            }
+            if (previous == null) previousMode = current
+            if (current == cinemaMode) return
+            // Reapplied if something else changes the mode while the app is in front.
+            var ok = XposedHelpers.callMethod(mdnie, "setContentMode", cinemaMode) as Boolean
+            if (!ok && cinemaMode != VIDEO) {
+                cinemaMode = VIDEO
+                ok = XposedHelpers.callMethod(mdnie, "setContentMode", cinemaMode) as Boolean
+            }
+            if (previous == null) logI("cinema on, content mode $cinemaMode result=$ok app=$topPackage")
         }
 
         @Suppress("DEPRECATION")

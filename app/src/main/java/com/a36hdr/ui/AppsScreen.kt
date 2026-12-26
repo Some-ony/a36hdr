@@ -48,7 +48,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class AppFilter(val label: String) { ALL("الكل"), SELECTED("المحددة"), USER("المثبتة"), SYSTEM("النظام") }
+private enum class AppFilter(private val ar: String, private val en: String) {
+    ALL("الكل", "All"), SELECTED("المحددة", "Selected"), USER("المثبتة", "Installed"), SYSTEM("النظام", "System");
+
+    val label get() = tr(ar, en)
+}
 
 /** Video apps that usually carry HDR content. Only installed ones get selected. */
 private val SUGGESTED = setOf(
@@ -87,11 +91,11 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("بحث") },
+            label = { Text(tr("بحث", "Search")) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "مسح البحث") }
+                    IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, tr("مسح البحث", "Clear search")) }
                 }
             },
             singleLine = true,
@@ -106,10 +110,10 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
             TextButton(onClick = {
                 val found = all.map { it.pkg }.filter { it in SUGGESTED }
                 update(state.copy(apps = state.apps + found))
-                notify("حُددت ${found.size} تطبيقات مقترحة. أضفها أيضاً في Scope.")
-            }) { Text("تحديد المقترحة") }
-            TextButton(onClick = { update(state.copy(apps = emptySet())) }) { Text("إلغاء الكل") }
-            Text("المحدد: ${state.apps.size}", modifier = Modifier.padding(8.dp))
+                notify(tr("حُددت ${found.size} تطبيقات مقترحة. أضفها أيضاً في Scope.", "Selected ${found.size} suggested apps. Add them to the LSPosed scope too."))
+            }) { Text(tr("تحديد المقترحة", "Select suggested")) }
+            TextButton(onClick = { update(state.copy(apps = emptySet())) }) { Text(tr("إلغاء الكل", "Clear all")) }
+            Text(tr("المحدد: ${state.apps.size}", "Selected: ${state.apps.size}"), modifier = Modifier.padding(8.dp))
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown, key = { it.pkg }) { app ->
@@ -123,18 +127,18 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = checked, onCheckedChange = null)
                             Box {
-                                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "خيارات") }
+                                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("خيارات", "Options")) }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(text = { Text("فتح") }, onClick = {
+                                    DropdownMenuItem(text = { Text(tr("فتح", "Open")) }, onClick = {
                                         menu = false
                                         val intent = context.packageManager.getLaunchIntentForPackage(app.pkg)
-                                        if (intent != null) context.startActivity(intent) else notify("لا يمكن فتحه")
+                                        if (intent != null) context.startActivity(intent) else notify(tr("لا يمكن فتحه", "Cannot open it"))
                                     })
-                                    DropdownMenuItem(text = { Text("إيقاف إجباري (لتطبيق الإعدادات)") }, onClick = {
+                                    DropdownMenuItem(text = { Text(tr("إيقاف إجباري (لتطبيق الإعدادات)", "Force stop (to apply settings)")) }, onClick = {
                                         menu = false
                                         scope.launch {
                                             val result = withContext(Dispatchers.IO) { root("am force-stop ${app.pkg}") }
-                                            notify(if (result.ok) "أُوقف ${app.label}" else result.output)
+                                            notify(if (result.ok) tr("أُوقف ${app.label}", "Stopped ${app.label}") else result.output)
                                         }
                                     })
                                 }

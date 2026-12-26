@@ -33,7 +33,7 @@ fun systemHooksActive(context: Context): Boolean {
 
 data class RootResult(val ok: Boolean, val output: String)
 
-private const val ROOT_HINT = "امنح A36 HDR صلاحية root من KernelSU."
+private val ROOT_HINT get() = tr("امنح A36 HDR صلاحية root من KernelSU.", "Grant A36 HDR root access in KernelSU.")
 
 /** Blocking; call from Dispatchers.IO. */
 fun root(command: String, timeoutSeconds: Long = 20): RootResult = try {
@@ -45,9 +45,9 @@ fun root(command: String, timeoutSeconds: Long = 20): RootResult = try {
             .start()
         if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
             process.destroyForcibly()
-            RootResult(false, "انتهت المهلة. $ROOT_HINT")
+            RootResult(false, tr("انتهت المهلة. $ROOT_HINT", "Timed out. $ROOT_HINT"))
         } else if (process.exitValue() != 0) {
-            RootResult(false, "فشل الأمر (${process.exitValue()}). $ROOT_HINT\n" + out.readText())
+            RootResult(false, tr("فشل الأمر (${process.exitValue()}). $ROOT_HINT\n", "Command failed (${process.exitValue()}). $ROOT_HINT\n") + out.readText())
         } else {
             RootResult(true, out.readText())
         }
@@ -55,7 +55,7 @@ fun root(command: String, timeoutSeconds: Long = 20): RootResult = try {
         out.delete()
     }
 } catch (e: Exception) {
-    RootResult(false, "لا يمكن تشغيل su: ${e.message}")
+    RootResult(false, tr("لا يمكن تشغيل su: ${e.message}", "Cannot run su: ${e.message}"))
 }
 
 data class HdrCheck(val layers: Int?, val mode: String?, val lowPower: Boolean?, val error: String?)
@@ -111,11 +111,11 @@ fun displayInfo(context: Context): List<Pair<String, String>> {
     val caps = display.hdrCapabilities
     val power = context.getSystemService(PowerManager::class.java)
     return listOf(
-        "الجهاز" to "${Build.MODEL} / ${Build.DEVICE} / Android ${Build.VERSION.RELEASE}",
-        "أنواع HDR" to (caps?.supportedHdrTypes?.joinToString { hdrName(it) }?.ifEmpty { "لا شيء" } ?: "غير معروف"),
-        "أقصى إضاءة معلنة" to "${caps?.desiredMaxLuminance ?: "?"} nits",
-        "ألوان واسعة" to if (display.isWideColorGamut) "نعم" else "لا",
-        "توفير الطاقة" to if (power.isPowerSaveMode) "مفعّل (يمنع رفع سطوع HDR)" else "متوقف",
+        tr("الجهاز", "Device") to "${Build.MODEL} / ${Build.DEVICE} / Android ${Build.VERSION.RELEASE}",
+        tr("أنواع HDR", "HDR types") to (caps?.supportedHdrTypes?.joinToString { hdrName(it) }?.ifEmpty { tr("لا شيء", "None") } ?: tr("غير معروف", "Unknown")),
+        tr("أقصى إضاءة معلنة", "Reported peak luminance") to "${caps?.desiredMaxLuminance ?: "?"} nits",
+        tr("ألوان واسعة", "Wide colour") to if (display.isWideColorGamut) tr("نعم", "Yes") else tr("لا", "No"),
+        tr("توفير الطاقة", "Power saving") to if (power.isPowerSaveMode) tr("مفعّل (يمنع رفع سطوع HDR)", "On (blocks HDR boost)") else tr("متوقف", "Off"),
     )
 }
 
@@ -142,9 +142,9 @@ fun decoderInfo(): List<Pair<String, String>> {
             val found = codec.getCapabilitiesForType(type).profileLevels
                 .mapNotNull { profiles[it.profile] }.distinct()
             if (found.isEmpty() && mime != "video/dolby-vision") return@mapNotNull null
-            val kind = if (codec.isHardwareAccelerated) "عتاد" else "برمجي"
-            "${codec.name} ($kind) ${found.joinToString()}"
+            val kind = if (codec.isHardwareAccelerated) "HW" else "SW"
+            "\u200E${codec.name} [$kind] ${found.joinToString()}\u200E"
         }
-        mime to lines.joinToString("\n").ifEmpty { "لا يوجد" }
+        mime to lines.joinToString("\n").ifEmpty { tr("لا يوجد", "None") }
     }
 }
