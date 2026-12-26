@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="xposed_scope">
+        <item>android</item>
+        <item>com.a36hdr</item>
+        <item>com.google.android.youtube</item>
+        <item>com.netflix.mediaclient</item>
+        <item>com.amazon.avod.thirdpartyclient</item>
+        <item>com.sec.android.gallery3d</item>
+        <item>com.samsung.android.video</item>
+        <item>org.videolan.vlc</item>
+    </string-array>
+</resources>

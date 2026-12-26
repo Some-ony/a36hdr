@@ -1,0 +1,158 @@
+package com.a36hdr.xposed
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.PowerManager
+import android.provider.Settings
+import com.a36hdr.Config
+import de.robv.android.xposed.XC_MethodHook
+import de.robv.android.xposed.XposedBridge
+import de.robv.android.xposed.XposedHelpers
+
+/**
+ * Hooks inside system_server. Every class and member named here was read from the
+ * framework.jar / services.jar of build A366BXXSDDZK4.
+ */
+object SystemHooks {
+    private const val MODIFIER = "com.android.server.display.brightness.clamper.HdrBrightnessModifier"
+    private const val OVERRIDE = "com.android.server.display.plugin.types.HdrBoostOverride"
+    private const val DATA = "com.android.server.display.config.HdrBrightnessData"
+
+    /** Written by the monitor thread, read by the brightness hooks. */
+    @Volatile
+    private var topPackage: String? = null
+
+    fun install(classLoader: ClassLoader) {
+        hookMonitorStart(classLoader)
+        hookSmallLayer(classLoader)
+        hookLowPower(classLoader)
+    }
+
+    private fun selected(state: Config.State) = state.enabled && topPackage?.let { it in state.apps } == true
+
+    private fun hookMonitorStart(cl: ClassLoader) = safeHook("ActivityManagerService.systemReady") {
+        val ams = XposedHelpers.findClass("com.android.server.am.ActivityManagerService", cl)
+        val hooked = XposedBridge.hookAllMethods(ams, "systemReady", object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                guarded("monitor start") {
+                    Monitor(XposedHelpers.getObjectField(param.thisObject, "mContext") as Context).start()
+                }
+            }
+        })
+        check(hooked.isNotEmpty()) { "systemReady not found" }
+    }
+
+    /** HDR video smaller than half the screen gets the same brightness boost as fullscreen. */
+    private fun hookSmallLayer(cl: ClassLoader) = safeHook("HdrBrightnessModifier.onHdrInfoChanged") {
+        val int = Int::class.javaPrimitiveType!!
+        XposedHelpers.findAndHookMethod(
+            "$MODIFIER\$1", cl, "onHdrInfoChanged",
+            IBinder::class.java, int, int, int, int, Float::class.javaPrimitiveType!!,
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    guarded("onHdrInfoChanged") {
+                        if (param.args[1] as Int <= 0) return
+                        val state = HookPrefs.read()
+                        if (!state.smallLayerBoost || !selected(state)) return
+                        val modifier = XposedHelpers.getSurroundingThis(param.thisObject)
+                        val width = XposedHelpers.getIntField(modifier, "mWidth")
+                        val height = XposedHelpers.getIntField(modifier, "mHeight")
+                        if (width > 0 && height > 0) {
+                            logI("HDR layer ${param.args[2]}x${param.args[3]} -> ${width}x$height ($topPackage)")
+                            param.args[2] = width
+                            param.args[3] = height
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    /** Lets the HDR boost run while power saving is on, for selected apps only. */
+    private fun hookLowPower(cl: ClassLoader) = safeHook("HdrBrightnessModifier.recalculateMode") {
+        XposedHelpers.findAndHookMethod(
+            MODIFIER, cl, "recalculateMode", DATA, OVERRIDE,
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    guarded("recalculateMode before") {
+                        val state = HookPrefs.read()
+                        if (!state.lowPowerBoost || !selected(state)) return
+                        if (XposedHelpers.getBooleanField(param.thisObject, "mLowPowerMode")) {
+                            XposedHelpers.setBooleanField(param.thisObject, "mLowPowerMode", false)
+                            param.setObjectExtra("restore", true)
+                            logI("ignoring power saving for $topPackage")
+                        }
+                    }
+                }
+
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    guarded("recalculateMode after") {
+                        if (param.getObjectExtra("restore") == true) {
+                            XposedHelpers.setBooleanField(param.thisObject, "mLowPowerMode", true)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    /** Tracks the foreground app once a second and drives Samsung's mDNIe HDR effect. */
+    private class Monitor(private val context: Context) : Runnable {
+        private val thread = HandlerThread("a36hdr-monitor")
+        private lateinit var handler: Handler
+        private var mdnieOn = false
+        private var heartbeatDone = false
+
+        fun start() {
+            thread.start()
+            handler = Handler(thread.looper)
+            handler.postDelayed(this, 20_000)
+            logI("monitor scheduled")
+        }
+
+        override fun run() {
+            try {
+                tick()
+            } catch (t: Throwable) {
+                logE("monitor tick", t)
+            } finally {
+                handler.postDelayed(this, 1_000)
+            }
+        }
+
+        private fun tick() {
+            if (!heartbeatDone) {
+                val resolver = context.contentResolver
+                val boot = Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT, 0)
+                Settings.Global.putString(resolver, Config.HEARTBEAT_KEY, boot.toString())
+                heartbeatDone = true
+            }
+            val state = HookPrefs.read()
+            val interactive = context.getSystemService(PowerManager::class.java).isInteractive
+            topPackage = if (state.enabled && interactive && !killSwitchOn()) foreground() else null
+
+            val wanted = state.mdnie && selected(state)
+            if (wanted != mdnieOn) setMdnie(wanted)
+        }
+
+        @Suppress("DEPRECATION")
+        private fun foreground(): String? =
+            context.getSystemService(ActivityManager::class.java)
+                .getRunningTasks(1).firstOrNull()?.topActivity?.packageName
+
+        @Suppress("WrongConstant")
+        private fun setMdnie(on: Boolean) {
+            mdnieOn = on // recorded first so a failing call is not retried every second
+            val mdnie: Any? = context.getSystemService("mDNIe")
+            if (mdnie == null) {
+                logI("mDNIe service not available")
+                return
+            }
+            val result = XposedHelpers.callMethod(mdnie, "setHighDynamicRangeMode", on)
+            logI("mDNIe HDR=$on result=$result app=$topPackage")
+        }
+    }
+}
