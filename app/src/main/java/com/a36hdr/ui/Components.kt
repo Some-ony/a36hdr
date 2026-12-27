@@ -1,5 +1,6 @@
 package com.a36hdr.ui
 
+
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
@@ -66,9 +67,9 @@ fun Section(title: String, icon: ImageVector? = null, content: @Composable Colum
         }
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = if (LocalGlass.current && shaderGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
             border = if (LocalGlass.current) glassBorder() else null,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().liquidGlass(28.dp, MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)),
         ) {
             Column(Modifier.padding(vertical = 12.dp), content = content)
         }

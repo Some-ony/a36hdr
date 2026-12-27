@@ -1,5 +1,7 @@
 package com.a36hdr.ui
 
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
@@ -58,10 +60,10 @@ private fun RowScope.HomeTile(title: String, value: String, caption: String, act
     val shape = RoundedCornerShape(28.dp)
     Surface(
         shape = shape,
-        color = if (active) colors.primary else colors.surfaceContainer,
+        color = if (LocalGlass.current && shaderGlass) Color.Transparent else if (active) colors.primary else colors.surfaceContainer,
         contentColor = if (active) colors.onPrimary else colors.onSurface,
         border = if (LocalGlass.current) glassBorder() else null,
-        modifier = Modifier.weight(1f).aspectRatio(0.75f).then(modifier),
+        modifier = Modifier.weight(1f).aspectRatio(0.75f).then(modifier).liquidGlass(28.dp, if (active) colors.primary.copy(alpha = 0.7f) else colors.surface.copy(alpha = 0.4f)),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
@@ -127,6 +129,7 @@ fun HomeScreen(
     val camTouch = remember { MutableInteractionSource() }
     Page {
         item { GreetingHeader() }
+        item { DoodleScene() }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HomeTile(
@@ -140,7 +143,7 @@ fun HomeScreen(
                     },
                     active = state.enabled,
                     modifier = Modifier.liquidPress(hdrTouch).clip(RoundedCornerShape(28.dp))
-                        .toggleable(state.enabled, hdrTouch, LocalIndication.current) { tap(); update(state.copy(enabled = it)) },
+                        .toggleable(state.enabled, hdrTouch, LocalIndication.current) { tap(); Eggs.hit(context, "disco", 8, "حفلة HDR! 🪩", "HDR disco! 🪩"); update(state.copy(enabled = it)) },
                 )
                 HomeTile(
                     title = tr("معدل التحديث", "Refresh rate"),
@@ -153,6 +156,7 @@ fun HomeScreen(
                     active = state.rate != 0,
                     modifier = Modifier.liquidPress(hzTouch).clip(RoundedCornerShape(28.dp)).clickable(hzTouch, LocalIndication.current, enabled = !busy) {
                         tap()
+                        Eggs.hit(context, "turbo", 6, "وضع التوربو! (مزحة، الشاشة آخرها 120) 🚀", "Turbo mode! (kidding, 120 is the limit) 🚀")
                         choose(when (state.rate) { 120 -> 60; 60 -> 0; else -> 120 })
                     },
                 )

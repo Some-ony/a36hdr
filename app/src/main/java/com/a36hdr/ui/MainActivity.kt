@@ -2,6 +2,9 @@
 
 package com.a36hdr.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+
 import androidx.activity.compose.BackHandler
 
 import android.content.SharedPreferences
@@ -104,12 +107,19 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         TopAppBar(
                             title = {
+                                EggDialog()
                                 Text(
                                     when {
                                         logs -> tr("السجلات", "Logs")
                                         apps -> tr("التطبيقات", "Apps")
                                         tab == Tab.HOME -> "Galaxy Control"
                                         else -> tab.title
+                                    },
+                                    modifier = Modifier.pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onTap = { Eggs.hit(context, "title", 7, "عنوان حساس للدغدغة 😂", "The title is ticklish 😂") },
+                                            onLongPress = { Eggs.hit(context, "secret", 1, "سر: الراكون هو المدير الحقيقي 👑", "Secret: the raccoon is the real boss 👑") },
+                                        )
                                     },
                                 )
                             },

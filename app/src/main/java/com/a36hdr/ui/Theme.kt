@@ -1,5 +1,8 @@
 package com.a36hdr.ui
 
+
+import androidx.compose.animation.core.*
+
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +53,7 @@ data class UiSettings(
             Lang.english = english
             return UiSettings(
                 theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true), english,
-                prefs.getBoolean("glass", false), prefs.getBoolean("black", false), prefs.getBoolean("haptics", true),
+                prefs.getBoolean("glass", true), prefs.getBoolean("black", false), prefs.getBoolean("haptics", true),
             )
         }
     }
@@ -98,6 +101,9 @@ fun A36Theme(ui: UiSettings, content: @Composable () -> Unit) {
             LocalLayoutDirection provides direction,
             LocalGlass provides ui.glass,
             LocalHaptics provides ui.haptics,
+            LocalPhase provides rememberInfiniteTransition(label = "sky").animateFloat(
+                0f, 6.2832f, infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "phase",
+            ),
             content = content,
         )
     }

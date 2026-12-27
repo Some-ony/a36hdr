@@ -2,6 +2,7 @@
 
 package com.a36hdr.ui
 
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONObject
@@ -237,7 +238,12 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                InfoRow("Galaxy Control", tr("الإصدار 13.0", "Version 13.0"))
+                ListItem(
+                    headlineContent = { Text("Galaxy Control") },
+                    supportingContent = { Text(tr("الإصدار 14.0 · 🥚 ${Eggs.found(context)}/${Eggs.TOTAL}", "Version 14.0 · 🥚 ${Eggs.found(context)}/${Eggs.TOTAL}")) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { Eggs.hit(context, "version", 7, "صرت مطوّر... للرسمات بس 🛠️", "You are now a developer... of doodles 🛠️") },
+                )
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },

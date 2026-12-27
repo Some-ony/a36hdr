@@ -1,5 +1,6 @@
 package com.a36hdr.ui
 
+
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,9 +39,7 @@ fun Modifier.liquidPress(source: MutableInteractionSource): Modifier {
 fun Modifier.liquidBackdrop(glass: Boolean): Modifier {
     val colors = MaterialTheme.colorScheme
     if (!glass) return drawBehind { drawRect(colors.background) }
-    val phase = rememberInfiniteTransition(label = "backdrop").animateFloat(
-        0f, 6.2832f, infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "phase",
-    )
+    val phase = LocalPhase.current
     return drawBehind {
         drawRect(colors.background)
         listOf(colors.primary, colors.tertiary, colors.secondary).forEachIndexed { i, color ->
