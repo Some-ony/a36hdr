@@ -3,6 +3,14 @@
 package com.a36hdr.ui
 
 import android.content.Intent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Build
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.clickable
@@ -57,7 +65,7 @@ fun SettingsScreen(
 
     Page {
         item {
-            Section("Language / اللغة") {
+            Section("Language / اللغة", Icons.Filled.Build) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     listOf(false to "العربية", true to "English").forEachIndexed { index, (english, name) ->
                         SegmentedButton(
@@ -70,7 +78,7 @@ fun SettingsScreen(
             }
         }
         item {
-            Section(tr("خيارات HDR", "HDR options")) {
+            Section(tr("خيارات HDR", "HDR options"), Icons.Filled.Star) {
                 InfoRow(
                     tr("مساحة HDR عند أعلى سطوع", "HDR headroom at max brightness"),
                     tr("يخفّض سطوع SDR أثناء عرض HDR حتى تبقى الإضاءات أسطع منه. لا يرفع ذروة الشاشة.", "Dims SDR while HDR is on screen so highlights stay brighter than it. The screen's peak is not raised."),
@@ -106,7 +114,7 @@ fun SettingsScreen(
             }
         }
         item {
-            Section(tr("سرعة الحركات", "Animation speed")) {
+            Section(tr("سرعة الحركات", "Animation speed"), Icons.Filled.PlayArrow) {
                 InfoRow(
                     tr("انتقالات النظام", "System transitions"),
                     if (rooted) tr("الأسرع يجعل الهاتف يبدو أخف", "Faster makes the phone feel snappier") else tr("يحتاج صلاحية root", "Needs root"),
@@ -132,7 +140,7 @@ fun SettingsScreen(
             }
         }
         item {
-            Section(tr("المظهر", "Appearance")) {
+            Section(tr("المظهر", "Appearance"), Icons.Filled.Face) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     ThemeMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
@@ -146,7 +154,7 @@ fun SettingsScreen(
             }
         }
         item {
-            Section(tr("الأمان", "Safety")) {
+            Section(tr("الأمان", "Safety"), Icons.Filled.Lock) {
                 SwitchRow(
                     tr("إيقاف الطوارئ", "Kill switch"),
                     if (rooted) tr("يمنع كل الـ hooks بعد إعادة التشغيل", "Blocks all hooks after a reboot") else tr("يحتاج صلاحية root", "Needs root"),
@@ -168,17 +176,18 @@ fun SettingsScreen(
             }
         }
         item {
-            Section(tr("دليل سريع", "Quick guide")) {
+            Section(tr("دليل سريع", "Quick guide"), Icons.Filled.Info) {
                 InfoRow("1. LSPosed", tr("فعّل الموديول وحدّد «إطار النظام» و Galaxy Control وتطبيقاتك، ثم أعد التشغيل.", "Enable the module, tick System Framework, Galaxy Control and your apps, then reboot."))
                 InfoRow(tr("2. التطبيقات", "2. Apps"), tr("حدّدها هنا أيضاً. شغّل المفتاح الرئيسي.", "Select them here too, and turn on the main switch."))
                 InfoRow(tr("3. الفحص", "3. Check"), tr("أطفئ توفير الطاقة، ثم استخدم شاشة الفحص مع فيديو HDR.", "Turn off power saving, then use the Check screen with an HDR video."))
-                InfoRow(tr("معدل التحديث", "Refresh rate"), tr("اترك «سلاسة الحركة» على التكيّفي، وأطفئ توفير الطاقة لأنه قد يحدّه عند 60.", "Keep Motion smoothness on Adaptive and turn off power saving, which can cap it at 60."))
+                InfoRow(tr("معدل التحديث", "Refresh rate"), tr("تختاره من الرئيسية ويشمل كل الهاتف، ويحتاج روت فقط. توفير الطاقة قد يحدّه عند 60.", "Set it on Home; it covers the whole phone and only needs root. Power saving can cap it at 60."))
+                InfoRow(tr("زر القائمة السريعة", "Quick Settings button"), tr("اسحب القائمة، اضغط القلم أو +، ثم أضف «معدل التحديث».", "Open Quick Settings, tap edit or +, then add the refresh rate button."))
                 InfoRow(tr("حدود الموديول", "Limits"), tr("لا يحوّل SDR إلى HDR حقيقي، ولا يضيف Dolby Vision.", "It cannot turn SDR into real HDR or add Dolby Vision."))
             }
         }
         item {
-            Section(tr("حول", "About")) {
-                InfoRow("Galaxy Control", tr("الإصدار 6.0", "Version 6.0"))
+            Section(tr("حول", "About"), Icons.Filled.Person) {
+                InfoRow("Galaxy Control", tr("الإصدار 9.0", "Version 9.0"))
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },
@@ -203,7 +212,7 @@ fun SettingsScreen(
     }
     if (askReset) {
         ConfirmDialog(tr("استعادة الافتراضي", "Restore defaults"), tr("تُعاد خيارات HDR وتبقى التطبيقات المحددة.", "HDR options are reset; selected apps are kept."), { askReset = false }) {
-            update(Config.State(enabled = state.enabled, apps = state.apps, rateAll = state.rateAll, rate120 = state.rate120, rate60 = state.rate60))
+            update(Config.State(enabled = state.enabled, apps = state.apps, rate = state.rate))
         }
     }
 }

@@ -2,6 +2,7 @@
 
 package com.a36hdr.ui
 
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,13 @@ class MainActivity : ComponentActivity() {
                 val update: (Config.State) -> Unit = { next ->
                     state = next
                     prefs.edit().also { next.writeTo(it) }.apply()
+                }
+                // The Quick Settings tile writes the same prefs while the app is in the background.
+                DisposableEffect(prefs) {
+                    val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, _ -> state = Config.State.from(p) }
+                    prefs.registerOnSharedPreferenceChangeListener(listener)
+                    state = Config.State.from(prefs)
+                    onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
                 }
                 var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
                 val snackbar = remember { SnackbarHostState() }

@@ -1,5 +1,21 @@
 package com.a36hdr.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.Role
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.view.Display
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +48,34 @@ import com.a36hdr.Config
 import com.a36hdr.ModuleStatus
 import kotlinx.coroutines.delay
 
+private fun currentHz(context: Context): Int =
+    context.getSystemService(DisplayManager::class.java)
+        .getDisplay(Display.DEFAULT_DISPLAY).refreshRate.roundToInt()
+
+@Composable
+private fun RateTile(
+    rate: Int,
+    caption: String,
+    selected: Int,
+    busy: Boolean,
+    modifier: Modifier,
+    onChoose: (Int) -> Unit,
+) {
+    val active = rate == selected
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(if (active) 28.dp else 16.dp),
+        color = if (active) colors.primary else colors.surfaceContainerHighest,
+        contentColor = if (active) colors.onPrimary else colors.onSurface,
+        modifier = modifier.selectable(selected = active, enabled = !busy, role = Role.RadioButton) { onChoose(rate) },
+    ) {
+        Column(Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (rate == 0) "A" else "\u200E$rate", style = MaterialTheme.typography.headlineSmall)
+            Text(caption, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
 @Composable
 private fun StatusLine(ok: Boolean, text: String) {
     Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -56,11 +100,27 @@ fun HomeScreen(
     val context = LocalContext.current
     var system by remember { mutableStateOf(systemHooksActive(context)) }
     var info by remember { mutableStateOf(displayInfo(context)) }
+    var hz by remember { mutableStateOf(currentHz(context)) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val choose: (Int) -> Unit = { rate ->
+        busy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { RefreshRate.apply(context, rate) }
+            error = if (result.ok) null else result.output
+            if (result.ok) update(state.copy(rate = rate))
+            delay(500)
+            hz = currentHz(context)
+            busy = false
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             system = systemHooksActive(context)
             info = displayInfo(context)
-            delay(3_000)
+            hz = currentHz(context)
+            delay(1_000)
         }
     }
     val module = ModuleStatus.isActive()
@@ -93,7 +153,36 @@ fun HomeScreen(
             }
         }
         item {
-            Section(tr("حالة الموديول", "Module status")) {
+            Section(tr("معدل التحديث", "Refresh rate"), Icons.Filled.Refresh) {
+                Text(
+                    "\u200E$hz Hz",
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+                Text(
+                    tr("معدل الشاشة الآن", "Screen rate right now"),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RateTile(120, tr("سلاسة", "Smooth"), state.rate, busy, Modifier.weight(1f), choose)
+                    RateTile(60, tr("توفير", "Saver"), state.rate, busy, Modifier.weight(1f), choose)
+                    RateTile(0, tr("النظام", "System"), state.rate, busy, Modifier.weight(1f), choose)
+                }
+                Text(
+                    error ?: tr("يطبَّق على كل الهاتف عبر الروت. 120 ثابتة تستهلك بطارية أكثر.", "Applies to the whole phone through root. Fixed 120 uses more battery."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+        item {
+            Section(tr("حالة الموديول", "Module status"), Icons.Filled.CheckCircle) {
                 StatusLine(module, tr("مفعّل في LSPosed على هذا التطبيق", "Enabled in LSPosed for this app"))
                 StatusLine(shared, tr("الإعدادات مقروءة للـ hooks", "Settings readable by hooks"))
                 StatusLine(system, tr("hooks النظام تعمل (بعد الإقلاع بنحو 30 ثانية)", "System hooks running (about 30 s after boot)"))
@@ -107,7 +196,7 @@ fun HomeScreen(
             }
         }
         item {
-            Section(tr("الشاشة الآن", "Display now")) {
+            Section(tr("الشاشة الآن", "Display now"), Icons.Filled.Info) {
                 info.forEach { (name, value) -> InfoRow(name, value) }
             }
         }

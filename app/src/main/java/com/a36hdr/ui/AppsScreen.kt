@@ -3,10 +3,6 @@
 package com.a36hdr.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,6 +30,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,14 +71,6 @@ private val SUGGESTED = setOf(
     "org.videolan.vlc",
 )
 
-private fun rateName(rate: Int) = if (rate == 0) tr("تلقائي", "Auto") else "\u200E$rate Hz"
-
-private fun nextRate(rate: Int) = when (rate) {
-    0 -> 120
-    120 -> 60
-    else -> 0
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (String) -> Unit) {
@@ -94,26 +86,16 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    var rates by rememberSaveable { mutableStateOf(false) }
     val shown = all.filter { app ->
         (app.label.contains(query, true) || app.pkg.contains(query, true)) && when (filter) {
             AppFilter.ALL -> true
-            AppFilter.SELECTED -> if (rates) app.pkg in state.rate120 || app.pkg in state.rate60 else app.pkg in state.apps
+            AppFilter.SELECTED -> app.pkg in state.apps
             AppFilter.USER -> !app.system
             AppFilter.SYSTEM -> app.system
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            listOf(false to "HDR", true to tr("معدل التحديث", "Refresh rate")).forEachIndexed { index, (value, name) ->
-                SegmentedButton(
-                    selected = rates == value,
-                    onClick = { rates = value },
-                    shape = SegmentedButtonDefaults.itemShape(index, 2),
-                ) { Text(name) }
-            }
-        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -132,40 +114,20 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
                 FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it.label) })
             }
         }
-        if (rates) {
-            Text(
-                tr("الافتراضي لكل التطبيقات", "Default for all apps"),
-                modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                listOf(0, 60, 120).forEachIndexed { index, rate ->
-                    SegmentedButton(
-                        selected = state.rateAll == rate,
-                        onClick = { update(state.copy(rateAll = rate)) },
-                        shape = SegmentedButtonDefaults.itemShape(index, 3),
-                    ) { Text(rateName(rate)) }
-                }
-            }
-        }
         FlowRow(Modifier.padding(horizontal = 4.dp)) {
             val visible = shown.map { it.pkg }
-            if (rates) {
-                TextButton(onClick = { update(state.withRate(visible, 120)) }) { Text(tr("المعروضة 120", "Shown to 120")) }
-                TextButton(onClick = { update(state.withRate(visible, 60)) }) { Text(tr("المعروضة 60", "Shown to 60")) }
-                TextButton(onClick = { update(state.copy(rate120 = emptySet(), rate60 = emptySet())) }) { Text(tr("مسح القواعد", "Clear rules")) }
-            } else {
-                TextButton(onClick = { update(state.copy(apps = state.apps + visible)) }) { Text(tr("تحديد الكل", "Select all")) }
-                TextButton(onClick = { update(state.copy(apps = state.apps - visible.toSet())) }) { Text(tr("إلغاء الكل", "Deselect all")) }
-                TextButton(onClick = {
-                    val found = all.map { it.pkg }.filter { it in SUGGESTED }
-                    update(state.copy(apps = state.apps + found))
-                    notify(tr("حُددت ${found.size} تطبيقات مقترحة. أضفها أيضاً في Scope.", "Selected ${found.size} suggested apps. Add them to the LSPosed scope too."))
-                }) { Text(tr("المقترحة", "Suggested")) }
-                Text(tr("المحدد: ${state.apps.size}", "Selected: ${state.apps.size}"), modifier = Modifier.padding(12.dp))
-            }
+            TextButton(onClick = { update(state.copy(apps = state.apps + visible)) }) { Text(tr("تحديد الكل", "Select all")) }
+            TextButton(onClick = { update(state.copy(apps = state.apps - visible.toSet())) }) { Text(tr("إلغاء الكل", "Deselect all")) }
+            TextButton(onClick = {
+                val found = all.map { it.pkg }.filter { it in SUGGESTED }
+                update(state.copy(apps = state.apps + found))
+                notify(tr("حُددت ${found.size} تطبيقات مقترحة. أضفها أيضاً في Scope.", "Selected ${found.size} suggested apps. Add them to the LSPosed scope too."))
+            }) { Text(tr("المقترحة", "Suggested")) }
+            Text(tr("المحدد: ${state.apps.size}", "Selected: ${state.apps.size}"), modifier = Modifier.padding(12.dp))
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomSpace.current)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = LocalBottomSpace.current),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             items(shown, key = { it.pkg }) { app ->
                 val checked = app.pkg in state.apps
                 var menu by remember { mutableStateOf(false) }
@@ -175,17 +137,7 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
                     supportingContent = { Text(app.pkg) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (rates) {
-                                // Tapping cycles: default, 120, 60.
-                                val own = when (app.pkg) { in state.rate60 -> 60; in state.rate120 -> 120; else -> 0 }
-                                FilterChip(
-                                    selected = own != 0,
-                                    onClick = { update(state.withRate(listOf(app.pkg), nextRate(own))) },
-                                    label = { Text(rateName(own)) },
-                                )
-                            } else {
-                                Checkbox(checked = checked, onCheckedChange = null)
-                            }
+                            Checkbox(checked = checked, onCheckedChange = null)
                             Box {
                                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("خيارات", "Options")) }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -205,7 +157,11 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
                             }
                         }
                     },
-                    modifier = if (rates) Modifier else Modifier.toggleable(value = checked) { on ->
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (checked) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).toggleable(value = checked) { on ->
                         update(state.copy(apps = if (on) state.apps + app.pkg else state.apps - app.pkg))
                     },
                 )

@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Galaxy Control</string>
     <string name="xposed_description">خيارات HDR لهاتف Galaxy A36 للتطبيقات المختارة</string>
+    <string name="rate_tile">معدل التحديث</string>
 </resources>
