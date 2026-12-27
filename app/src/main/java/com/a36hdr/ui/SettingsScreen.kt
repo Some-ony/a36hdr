@@ -189,7 +189,7 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                InfoRow("Galaxy Control", tr("الإصدار 11.0", "Version 11.0"))
+                InfoRow("Galaxy Control", tr("الإصدار 12.0", "Version 12.0"))
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },

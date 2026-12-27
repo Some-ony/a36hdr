@@ -14,6 +14,9 @@ object CameraModule {
     private const val CONF = "/sdcard/Asaadkhy.conf"
     private const val ASSET = "Asaadkhy_Camera.zip"
 
+    /** versionCode of the bundled module; an older installed one is offered an update. */
+    private const val BUNDLED_VERSION = 14
+
     /** Keys and defaults as written by the module's common.sh. */
     val DEFAULTS = mapOf(
         "CORE" to "1", "FF" to "1", "STEADY60" to "off", "HLOCK" to "0", "FRONTSTEADY" to "0",
@@ -23,6 +26,7 @@ object CameraModule {
     data class Status(
         val rooted: Boolean,
         val installed: Boolean = false,
+        val outdated: Boolean = false,
         val pendingReboot: Boolean = false,
         val disabled: Boolean = false,
         val config: Map<String, String> = DEFAULTS,
@@ -32,7 +36,8 @@ object CameraModule {
     fun status(): Status {
         val result = root(
             "[ -f $DIR/apply.sh ] && echo @installed; [ -d $PENDING_DIR ] && echo @pending; " +
-                "[ -f $DIR/disable ] && echo @disabled; cat $CONF 2>/dev/null; true",
+                "[ -f $DIR/disable ] && echo @disabled; grep ^versionCode= $DIR/module.prop 2>/dev/null; " +
+                "cat $CONF 2>/dev/null; true",
         )
         if (!result.ok) return Status(rooted = false, error = result.output)
         val lines = result.output.lines().map { it.trim() }
@@ -41,6 +46,7 @@ object CameraModule {
         return Status(
             rooted = true,
             installed = "@installed" in lines,
+            outdated = (saved["versionCode"]?.toIntOrNull() ?: BUNDLED_VERSION) < BUNDLED_VERSION,
             pendingReboot = "@pending" in lines,
             disabled = "@disabled" in lines,
             config = DEFAULTS.mapValues { (key, value) -> saved[key] ?: value },

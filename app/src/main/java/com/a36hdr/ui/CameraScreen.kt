@@ -104,16 +104,17 @@ fun CameraScreen(notify: (String) -> Unit) {
                             !current.rooted -> current.error
                             current.pendingReboot -> tr("تم التثبيت، أعد تشغيل الهاتف", "Installed, reboot the phone")
                             !current.installed -> tr("غير مثبت", "Not installed")
+                            current.outdated -> tr("نسخة قديمة تسبب تعطّل الكاميرا، حدّثها", "Old version that crashes the camera, update it")
                             current.disabled -> tr("معطّل. الباتش يعيد تفعيله", "Disabled. Patching turns it back on")
                             else -> tr("مثبت وجاهز", "Installed and ready")
                         },
                     )
-                    if (current.rooted && !current.installed && !current.pendingReboot) {
+                    if (current.rooted && (!current.installed || current.outdated) && !current.pendingReboot) {
                         Button(
                             onClick = { runAction { CameraModule.install(context).also { AppLog.result(context, "camera install", it) } } },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        ) { Text(tr("تثبيت الموديول", "Install module")) }
+                        ) { Text(if (current.installed) tr("تحديث الموديول", "Update module") else tr("تثبيت الموديول", "Install module")) }
                     }
                 }
             }
@@ -156,7 +157,7 @@ fun CameraScreen(notify: (String) -> Unit) {
             // Keeps the last row clear of the corner button.
             item { Column(Modifier.padding(top = 48.dp), verticalArrangement = Arrangement.Center) {} }
         }
-        if (current.installed) {
+        if (current.installed && !current.outdated && !current.pendingReboot) {
             SmallFloatingActionButton(
                 onClick = { if (!busy) askPatch = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = LocalBottomSpace.current + 4.dp),
@@ -171,7 +172,7 @@ fun CameraScreen(notify: (String) -> Unit) {
     }
 
     if (askPatch) {
-        ConfirmDialog("Patch", tr("تنبيه: سُجّل تعطّل وشاشة سوداء في الكاميرا مع هذا الباتش. ستغلق الكاميرا وقد تُمسح إعداداتها.", "Warning: this patch has been seen to crash the camera or leave a black screen. The camera app will close and its settings may be cleared."), { askPatch = false }) {
+        ConfirmDialog("Patch", tr("ستغلق الكاميرا وقد تُمسح إعداداتها.", "The camera app will close and its settings may be cleared."), { askPatch = false }) {
             runAction { CameraModule.patch(context, chosen) }
         }
     }
