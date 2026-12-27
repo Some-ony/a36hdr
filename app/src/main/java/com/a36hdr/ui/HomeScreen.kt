@@ -1,14 +1,14 @@
 package com.a36hdr.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.semantics.Role
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.view.Display
@@ -27,12 +27,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,25 +50,20 @@ private fun currentHz(context: Context): Int =
         .getDisplay(Display.DEFAULT_DISPLAY).refreshRate.roundToInt()
 
 @Composable
-private fun RateTile(
-    rate: Int,
-    caption: String,
-    selected: Int,
-    busy: Boolean,
-    modifier: Modifier,
-    onChoose: (Int) -> Unit,
-) {
-    val active = rate == selected
+private fun RowScope.HomeTile(title: String, value: String, caption: String, active: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
     Surface(
-        shape = RoundedCornerShape(if (active) 28.dp else 16.dp),
-        color = if (active) colors.primary else colors.surfaceContainerHighest,
+        shape = shape,
+        color = if (active) colors.primary else colors.surfaceContainer,
         contentColor = if (active) colors.onPrimary else colors.onSurface,
-        modifier = modifier.selectable(selected = active, enabled = !busy, role = Role.RadioButton) { onChoose(rate) },
+        border = if (LocalGlass.current) glassBorder() else null,
+        modifier = modifier.weight(1f).aspectRatio(1f),
     ) {
-        Column(Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (rate == 0) "A" else "\u200E$rate", style = MaterialTheme.typography.headlineSmall)
-            Text(caption, style = MaterialTheme.typography.labelMedium)
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.displaySmall, maxLines = 1)
+            Text(caption, style = MaterialTheme.typography.bodySmall, maxLines = 2)
         }
     }
 }
@@ -127,59 +119,39 @@ fun HomeScreen(
     val ready = module && shared && system
 
     Page {
+        item { GreetingHeader() }
         item {
-            val colors = MaterialTheme.colorScheme
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = if (state.enabled && ready) colors.primaryContainer else colors.surfaceVariant,
-                ),
-                modifier = Modifier.fillMaxWidth()
-                    .toggleable(value = state.enabled) { update(state.copy(enabled = it)) },
-            ) {
-                Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("HDR", style = MaterialTheme.typography.displaySmall)
-                        Text(
-                            when {
-                                !state.enabled -> tr("متوقف", "Off")
-                                !ready -> tr("مفعّل، لكن الموديول غير جاهز", "On, but the module is not ready")
-                                state.apps.isEmpty() -> tr("مفعّل، لم تختر تطبيقات بعد", "On, no apps selected yet")
-                                else -> tr("مفعّل لـ ${state.apps.size} من التطبيقات", "On for ${state.apps.size} apps")
-                            },
-                        )
-                    }
-                    Switch(checked = state.enabled, onCheckedChange = null)
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HomeTile(
+                    title = "HDR",
+                    value = if (state.enabled) tr("يعمل", "On") else tr("متوقف", "Off"),
+                    caption = when {
+                        !state.enabled -> tr("اضغط للتشغيل", "Tap to turn on")
+                        !ready -> tr("الموديول غير جاهز", "Module not ready")
+                        state.apps.isEmpty() -> tr("اختر تطبيقات", "Choose apps")
+                        else -> tr("${state.apps.size} تطبيقات", "${state.apps.size} apps")
+                    },
+                    active = state.enabled,
+                    modifier = Modifier.clip(RoundedCornerShape(28.dp))
+                        .toggleable(value = state.enabled) { update(state.copy(enabled = it)) },
+                )
+                HomeTile(
+                    title = tr("معدل التحديث", "Refresh rate"),
+                    value = "\u200E$hz Hz",
+                    caption = if (state.rate == 0) {
+                        tr("النظام · اضغط للتبديل", "System · tap to change")
+                    } else {
+                        tr("مثبت \u200E${state.rate} · اضغط للتبديل", "Fixed ${state.rate} · tap to change")
+                    },
+                    active = state.rate != 0,
+                    modifier = Modifier.clip(RoundedCornerShape(28.dp)).clickable(enabled = !busy) {
+                        choose(when (state.rate) { 120 -> 60; 60 -> 0; else -> 120 })
+                    },
+                )
             }
         }
-        item {
-            Section(tr("معدل التحديث", "Refresh rate"), Icons.Filled.Refresh) {
-                Text(
-                    "\u200E$hz Hz",
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                Text(
-                    tr("معدل الشاشة الآن", "Screen rate right now"),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp).selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    RateTile(120, tr("سلاسة", "Smooth"), state.rate, busy, Modifier.weight(1f), choose)
-                    RateTile(60, tr("توفير", "Saver"), state.rate, busy, Modifier.weight(1f), choose)
-                    RateTile(0, tr("النظام", "System"), state.rate, busy, Modifier.weight(1f), choose)
-                }
-                Text(
-                    error ?: tr("يطبَّق على كل الهاتف عبر الروت. 120 ثابتة تستهلك بطارية أكثر.", "Applies to the whole phone through root. Fixed 120 uses more battery."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+        error?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
         item {
             Section(tr("حالة الموديول", "Module status"), Icons.Filled.CheckCircle) {

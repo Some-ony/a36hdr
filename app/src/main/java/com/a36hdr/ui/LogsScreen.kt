@@ -53,7 +53,15 @@ fun LogsScreen() {
     var log by remember { mutableStateOf("") }
     var errorsOnly by remember { mutableStateOf(false) }
     LaunchedEffect(refresh) {
-        log = withContext(Dispatchers.IO) { root("logcat -d -v time -t 1000 -s ${Config.TAG}:V").output }
+        log = withContext(Dispatchers.IO) {
+            // No -t here: it would count lines before the tag filter and usually leave nothing.
+            val device = root(
+                "logcat -d -v time -s ${Config.TAG}:V | tail -n 400; " +
+                    "grep -h ${Config.TAG} /data/adb/lspd/log/modules_*.log 2>/dev/null | tail -n 200; " +
+                    "tail -n 50 /data/adb/asaadkhy_camera/events.log 2>/dev/null; true",
+            )
+            AppLog.read(context) + "\n" + device.output
+        }
     }
     val lines = log.lines().filter { line ->
         line.isNotBlank() && (!errorsOnly || line.contains(" E/") || line.contains("FAILED"))
@@ -74,7 +82,10 @@ fun LogsScreen() {
             }) { Icon(Icons.Filled.Share, tr("مشاركة", "Share")) }
             IconButton(onClick = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { root("logcat -c") }
+                    withContext(Dispatchers.IO) {
+                        AppLog.clear(context)
+                        root("logcat -c")
+                    }
                     refresh++
                 }
             }) { Icon(Icons.Filled.Delete, tr("مسح سجل الجهاز", "Clear device log")) }

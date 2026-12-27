@@ -110,7 +110,7 @@ fun CameraScreen(notify: (String) -> Unit) {
                     )
                     if (current.rooted && !current.installed && !current.pendingReboot) {
                         Button(
-                            onClick = { runAction { CameraModule.install(context) } },
+                            onClick = { runAction { CameraModule.install(context).also { AppLog.result(context, "camera install", it) } } },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         ) { Text(tr("تثبيت الموديول", "Install module")) }
@@ -171,13 +171,13 @@ fun CameraScreen(notify: (String) -> Unit) {
     }
 
     if (askPatch) {
-        ConfirmDialog("Patch", tr("ستغلق الكاميرا وقد تُمسح إعداداتها.", "The camera app will close and its settings may be cleared."), { askPatch = false }) {
-            runAction { CameraModule.patch(chosen) }
+        ConfirmDialog("Patch", tr("تنبيه: سُجّل تعطّل وشاشة سوداء في الكاميرا مع هذا الباتش. ستغلق الكاميرا وقد تُمسح إعداداتها.", "Warning: this patch has been seen to crash the camera or leave a black screen. The camera app will close and its settings may be cleared."), { askPatch = false }) {
+            runAction { CameraModule.patch(context, chosen) }
         }
     }
     if (askRestore) {
         ConfirmDialog(tr("استعادة الأصلي", "Restore stock"), tr("يعطّل الموديول ويمسح إعدادات تطبيق الكاميرا.", "Disables the module and clears the camera app's settings."), { askRestore = false }) {
-            runAction { CameraModule.restore() }
+            runAction { CameraModule.restore(context) }
         }
     }
 }

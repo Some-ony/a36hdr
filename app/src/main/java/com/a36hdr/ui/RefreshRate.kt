@@ -15,7 +15,10 @@ object RefreshRate {
     private const val OLD_KEY = "a36hdr_saved_rate"
 
     /** Blocking. [rate] is 120, 60, or 0 to put the user's own values back. */
-    fun apply(context: Context, rate: Int): RootResult {
+    fun apply(context: Context, rate: Int): RootResult =
+        change(context, rate).also { AppLog.result(context, "refresh rate $rate", it) }
+
+    private fun change(context: Context, rate: Int): RootResult {
         val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
         val original = store.getString(ORIGINAL, null)
         if (rate == 0) {

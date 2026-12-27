@@ -65,7 +65,7 @@ object CameraModule {
     }
 
     /** Writes the chosen switches into the module's settings file and runs its patcher. */
-    fun patch(config: Map<String, String>): RootResult {
+    fun patch(context: Context, config: Map<String, String>): RootResult {
         // Only known keys with plain values reach the shell.
         val pairs = config.filter { (k, v) -> k in DEFAULTS && v.matches(Regex("[a-z0-9]+")) }
             .map { (k, v) -> "$k=$v" }.joinToString(" ")
@@ -76,9 +76,10 @@ object CameraModule {
                 "else echo \"${'$'}kv\" >> $CONF; fi; done; " +
                 "sh $DIR/apply.sh 2>&1",
             120,
-        )
+        ).also { AppLog.result(context, "camera patch [$pairs]", it) }
     }
 
     /** The module's own rollback: unmounts, disables the module and clears camera app prefs. */
-    fun restore(): RootResult = root("sh $DIR/rollback.sh 2>&1", 60)
+    fun restore(context: Context): RootResult =
+        root("sh $DIR/rollback.sh 2>&1", 60).also { AppLog.result(context, "camera restore", it) }
 }
