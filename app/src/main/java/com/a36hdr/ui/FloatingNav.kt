@@ -32,6 +32,7 @@ data class NavItem(val title: String, val icon: ImageVector)
 
 @Composable
 fun FloatingNav(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit) {
+    val tap = rememberTap()
     Box(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
@@ -58,7 +59,7 @@ fun FloatingNav(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit) {
                             .widthIn(min = 48.dp)
                             .clip(CircleShape)
                             .background(background)
-                            .selectable(selected = active, role = Role.Tab) { onSelect(index) }
+                            .selectable(selected = active, role = Role.Tab) { tap(); onSelect(index) }
                             .padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,

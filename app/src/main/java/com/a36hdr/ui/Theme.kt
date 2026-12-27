@@ -29,6 +29,7 @@ data class UiSettings(
     val english: Boolean = false,
     val glass: Boolean = false,
     val pitchBlack: Boolean = false,
+    val haptics: Boolean = true,
 ) {
     fun save(context: Context) {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit()
@@ -37,6 +38,7 @@ data class UiSettings(
             .putBoolean("english", english)
             .putBoolean("glass", glass)
             .putBoolean("black", pitchBlack)
+            .putBoolean("haptics", haptics)
             .apply()
     }
 
@@ -48,7 +50,7 @@ data class UiSettings(
             Lang.english = english
             return UiSettings(
                 theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true), english,
-                prefs.getBoolean("glass", false), prefs.getBoolean("black", false),
+                prefs.getBoolean("glass", false), prefs.getBoolean("black", false), prefs.getBoolean("haptics", true),
             )
         }
     }
@@ -95,6 +97,7 @@ fun A36Theme(ui: UiSettings, content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalLayoutDirection provides direction,
             LocalGlass provides ui.glass,
+            LocalHaptics provides ui.haptics,
             content = content,
         )
     }

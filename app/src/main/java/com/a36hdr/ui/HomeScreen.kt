@@ -1,5 +1,8 @@
 package com.a36hdr.ui
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.RowScope
@@ -58,11 +61,11 @@ private fun RowScope.HomeTile(title: String, value: String, caption: String, act
         color = if (active) colors.primary else colors.surfaceContainer,
         contentColor = if (active) colors.onPrimary else colors.onSurface,
         border = if (LocalGlass.current) glassBorder() else null,
-        modifier = modifier.weight(1f).aspectRatio(1f),
+        modifier = Modifier.weight(1f).aspectRatio(0.75f).then(modifier),
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.displaySmall, maxLines = 1)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
             Text(caption, style = MaterialTheme.typography.bodySmall, maxLines = 2)
         }
     }
@@ -87,7 +90,7 @@ fun HomeScreen(
     state: Config.State,
     shared: Boolean,
     update: (Config.State) -> Unit,
-    openApps: () -> Unit,
+    openCamera: () -> Unit,
 ) {
     val context = LocalContext.current
     var system by remember { mutableStateOf(systemHooksActive(context)) }
@@ -118,10 +121,14 @@ fun HomeScreen(
     val module = ModuleStatus.isActive()
     val ready = module && shared && system
 
+    val tap = rememberTap()
+    val hdrTouch = remember { MutableInteractionSource() }
+    val hzTouch = remember { MutableInteractionSource() }
+    val camTouch = remember { MutableInteractionSource() }
     Page {
         item { GreetingHeader() }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HomeTile(
                     title = "HDR",
                     value = if (state.enabled) tr("يعمل", "On") else tr("متوقف", "Off"),
@@ -132,8 +139,8 @@ fun HomeScreen(
                         else -> tr("${state.apps.size} تطبيقات", "${state.apps.size} apps")
                     },
                     active = state.enabled,
-                    modifier = Modifier.clip(RoundedCornerShape(28.dp))
-                        .toggleable(value = state.enabled) { update(state.copy(enabled = it)) },
+                    modifier = Modifier.liquidPress(hdrTouch).clip(RoundedCornerShape(28.dp))
+                        .toggleable(state.enabled, hdrTouch, LocalIndication.current) { tap(); update(state.copy(enabled = it)) },
                 )
                 HomeTile(
                     title = tr("معدل التحديث", "Refresh rate"),
@@ -144,9 +151,18 @@ fun HomeScreen(
                         tr("مثبت \u200E${state.rate} · اضغط للتبديل", "Fixed ${state.rate} · tap to change")
                     },
                     active = state.rate != 0,
-                    modifier = Modifier.clip(RoundedCornerShape(28.dp)).clickable(enabled = !busy) {
+                    modifier = Modifier.liquidPress(hzTouch).clip(RoundedCornerShape(28.dp)).clickable(hzTouch, LocalIndication.current, enabled = !busy) {
+                        tap()
                         choose(when (state.rate) { 120 -> 60; 60 -> 0; else -> 120 })
                     },
+                )
+                HomeTile(
+                    title = tr("الكاميرا", "Camera"),
+                    value = "Beta",
+                    caption = tr("اضغط للفتح", "Tap to open"),
+                    active = false,
+                    modifier = Modifier.liquidPress(camTouch).clip(RoundedCornerShape(28.dp))
+                        .clickable(camTouch, LocalIndication.current) { tap(); openCamera() },
                 )
             }
         }
@@ -170,11 +186,6 @@ fun HomeScreen(
         item {
             Section(tr("الشاشة الآن", "Display now"), Icons.Filled.Info) {
                 info.forEach { (name, value) -> InfoRow(name, value) }
-            }
-        }
-        item {
-            FilledTonalButton(onClick = openApps, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("اختيار التطبيقات", "Choose apps"))
             }
         }
     }

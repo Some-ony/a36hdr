@@ -2,6 +2,8 @@
 
 package com.a36hdr.ui
 
+import androidx.activity.compose.BackHandler
+
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -56,7 +58,6 @@ private val CameraIcon: ImageVector = ImageVector.Builder("camera", 24.dp, 24.dp
 
 private enum class Tab(private val ar: String, private val en: String, val icon: ImageVector) {
     HOME("الرئيسية", "Home", Icons.Filled.Home),
-    APPS("التطبيقات", "Apps", Icons.Filled.Menu),
     CAMERA("الكاميرا", "Camera", CameraIcon),
     CHECK("الفحص", "Check", Icons.Filled.CheckCircle),
     SETTINGS("الإعدادات", "Settings", Icons.Filled.Settings);
@@ -92,17 +93,12 @@ class MainActivity : ComponentActivity() {
                 val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
                 var logs by rememberSaveable { mutableStateOf(false) }
+                var apps by rememberSaveable { mutableStateOf(false) }
+                BackHandler(apps || logs) { if (logs) logs = false else apps = false }
                 val colors = MaterialTheme.colorScheme
-                val backdrop = if (ui.glass) {
-                    Brush.linearGradient(
-                        listOf(colors.primaryContainer, colors.background, colors.tertiaryContainer, colors.background),
-                    )
-                } else {
-                    SolidColor(colors.background)
-                }
 
                 Scaffold(
-                    modifier = Modifier.background(backdrop),
+                    modifier = Modifier.liquidBackdrop(ui.glass),
                     containerColor = Color.Transparent,
                     contentColor = colors.onBackground,
                     topBar = {
@@ -111,6 +107,7 @@ class MainActivity : ComponentActivity() {
                                 Text(
                                     when {
                                         logs -> tr("السجلات", "Logs")
+                                        apps -> tr("التطبيقات", "Apps")
                                         tab == Tab.HOME -> "Galaxy Control"
                                         else -> tab.title
                                     },
@@ -129,18 +126,17 @@ class MainActivity : ComponentActivity() {
                     },
                     snackbarHost = { SnackbarHost(snackbar) },
                     bottomBar = {
-                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it]; logs = false }
+                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it]; logs = false; apps = false }
                     },
                 ) { padding ->
                     // Content scrolls behind the floating bar instead of stopping above it.
                     CompositionLocalProvider(LocalBottomSpace provides padding.calculateBottomPadding()) {
                     Box(Modifier.padding(top = padding.calculateTopPadding())) {
-                        if (logs) LogsScreen() else when (tab) {
-                            Tab.HOME -> HomeScreen(state, shared, update) { tab = Tab.APPS }
-                            Tab.APPS -> AppsScreen(state, update, notify)
+                        if (logs) LogsScreen() else if (apps) AppsScreen(state, update, notify) else when (tab) {
+                            Tab.HOME -> HomeScreen(state, shared, update) { tab = Tab.CAMERA }
                             Tab.CAMERA -> CameraScreen(notify)
                             Tab.CHECK -> CheckScreen()
-                            Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify)
+                            Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify) { apps = true }
                         }
                     }
                     }
