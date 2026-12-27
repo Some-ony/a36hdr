@@ -21,6 +21,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.background
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -36,11 +46,19 @@ import androidx.compose.ui.platform.LocalContext
 import com.a36hdr.Config
 import kotlinx.coroutines.launch
 
+/** The core icon set has no camera. */
+private val CameraIcon: ImageVector = ImageVector.Builder("camera", 24.dp, 24.dp, 24f, 24f)
+    .addPath(
+        addPathNodes("M9,3L7.2,5H4C2.9,5 2,5.9 2,7v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2h-3.2L15,3H9zM12,18c-2.8,0 -5,-2.2 -5,-5s2.2,-5 5,-5 5,2.2 5,5 -2.2,5 -5,5zM12,10a3,3 0 1,0 0,6a3,3 0 1,0 0,-6z"),
+        fill = SolidColor(Color.Black),
+    )
+    .build()
+
 private enum class Tab(private val ar: String, private val en: String, val icon: ImageVector) {
     HOME("الرئيسية", "Home", Icons.Filled.Home),
     APPS("التطبيقات", "Apps", Icons.Filled.Menu),
+    CAMERA("الكاميرا", "Camera", CameraIcon),
     CHECK("الفحص", "Check", Icons.Filled.CheckCircle),
-    LOGS("السجلات", "Logs", Icons.AutoMirrored.Filled.List),
     SETTINGS("الإعدادات", "Settings", Icons.Filled.Settings);
 
     val title get() = tr(ar, en)
@@ -73,21 +91,55 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
+                var logs by rememberSaveable { mutableStateOf(false) }
+                val colors = MaterialTheme.colorScheme
+                val backdrop = if (ui.glass) {
+                    Brush.linearGradient(
+                        listOf(colors.primaryContainer, colors.background, colors.tertiaryContainer, colors.background),
+                    )
+                } else {
+                    SolidColor(colors.background)
+                }
+
                 Scaffold(
-                    topBar = { TopAppBar(title = { Text(if (tab == Tab.HOME) "Galaxy Control" else tab.title) }) },
+                    modifier = Modifier.background(backdrop),
+                    containerColor = Color.Transparent,
+                    contentColor = colors.onBackground,
+                    topBar = {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    when {
+                                        logs -> tr("السجلات", "Logs")
+                                        tab == Tab.HOME -> "Galaxy Control"
+                                        else -> tab.title
+                                    },
+                                )
+                            },
+                            actions = {
+                                IconButton(onClick = { logs = !logs }) {
+                                    Icon(
+                                        if (logs) Icons.Filled.Close else Icons.AutoMirrored.Filled.List,
+                                        if (logs) tr("إغلاق", "Close") else tr("السجلات", "Logs"),
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                        )
+                    },
                     snackbarHost = { SnackbarHost(snackbar) },
                     bottomBar = {
-                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it] }
+                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it]; logs = false }
                     },
                 ) { padding ->
                     // Content scrolls behind the floating bar instead of stopping above it.
                     CompositionLocalProvider(LocalBottomSpace provides padding.calculateBottomPadding()) {
                     Box(Modifier.padding(top = padding.calculateTopPadding())) {
-                        when (tab) {
+                        if (logs) LogsScreen() else when (tab) {
                             Tab.HOME -> HomeScreen(state, shared, update) { tab = Tab.APPS }
                             Tab.APPS -> AppsScreen(state, update, notify)
+                            Tab.CAMERA -> CameraScreen(notify)
                             Tab.CHECK -> CheckScreen()
-                            Tab.LOGS -> LogsScreen()
                             Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify)
                         }
                     }

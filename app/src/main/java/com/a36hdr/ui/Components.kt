@@ -1,5 +1,6 @@
 package com.a36hdr.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,12 +62,17 @@ fun Section(title: String, icon: ImageVector? = null, content: @Composable Colum
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
+            border = if (LocalGlass.current) glassBorder() else null,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(vertical = 12.dp), content = content)
         }
     }
 }
+
+/** Thin light edge that makes a translucent surface read as glass. */
+@Composable
+fun glassBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
 
 @Composable
 fun InfoRow(title: String, value: String) {

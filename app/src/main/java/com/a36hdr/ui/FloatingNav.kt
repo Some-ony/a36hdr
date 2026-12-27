@@ -40,7 +40,8 @@ fun FloatingNav(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit) {
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
+            shadowElevation = if (LocalGlass.current) 0.dp else 8.dp,
+            border = if (LocalGlass.current) glassBorder() else null,
         ) {
             Row(
                 Modifier.padding(6.dp).selectableGroup(),

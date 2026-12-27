@@ -150,6 +150,8 @@ fun SettingsScreen(
                         ) { Text(mode.label) }
                     }
                 }
+                SwitchRow(tr("واجهة زجاجية", "Glass UI"), tr("أسطح شفافة فوق خلفية متدرجة", "Translucent surfaces over a gradient"), ui.glass) { updateUi(ui.copy(glass = it)) }
+                SwitchRow(tr("أسود حالك", "Pitch black"), tr("خلفية سوداء تماماً لشاشة AMOLED", "True black background for AMOLED"), ui.pitchBlack) { updateUi(ui.copy(pitchBlack = it)) }
                 SwitchRow(tr("ألوان ديناميكية", "Dynamic colour"), tr("من خلفية الشاشة", "From your wallpaper"), ui.dynamicColor) { updateUi(ui.copy(dynamicColor = it)) }
             }
         }
@@ -187,7 +189,7 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                InfoRow("Galaxy Control", tr("الإصدار 9.0", "Version 9.0"))
+                InfoRow("Galaxy Control", tr("الإصدار 10.0", "Version 10.0"))
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },

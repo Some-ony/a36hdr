@@ -9,6 +9,8 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -25,12 +27,16 @@ data class UiSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val english: Boolean = false,
+    val glass: Boolean = false,
+    val pitchBlack: Boolean = false,
 ) {
     fun save(context: Context) {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit()
             .putString("theme", theme.name)
             .putBoolean("dynamic", dynamicColor)
             .putBoolean("english", english)
+            .putBoolean("glass", glass)
+            .putBoolean("black", pitchBlack)
             .apply()
     }
 
@@ -40,27 +46,56 @@ data class UiSettings(
             val theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) }
             val english = prefs.getBoolean("english", Locale.getDefault().language != "ar")
             Lang.english = english
-            return UiSettings(theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true), english)
+            return UiSettings(
+                theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true), english,
+                prefs.getBoolean("glass", false), prefs.getBoolean("black", false),
+            )
         }
     }
 }
 
+val LocalGlass = staticCompositionLocalOf { false }
+
 @Composable
 fun A36Theme(ui: UiSettings, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = when (ui.theme) {
+    // Pitch black is a dark theme whatever the light/dark choice says.
+    val dark = ui.pitchBlack || when (ui.theme) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val colors = when {
+    var colors = when {
         ui.dynamicColor && dark -> dynamicDarkColorScheme(context)
         ui.dynamicColor -> dynamicLightColorScheme(context)
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
+    if (ui.pitchBlack) {
+        colors = colors.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF070707),
+            surfaceContainer = Color(0xFF0B0B0B),
+            surfaceContainerHigh = Color(0xFF121212),
+            surfaceContainerHighest = Color(0xFF1A1A1A),
+        )
+    }
+    if (ui.glass) {
+        // Translucent containers over the gradient; dialogs and menus stay nearly solid to remain readable.
+        colors = colors.copy(
+            surfaceContainer = colors.surfaceContainer.copy(alpha = 0.55f),
+            surfaceContainerHigh = colors.surfaceContainerHigh.copy(alpha = 0.88f),
+            surfaceContainerHighest = colors.surfaceContainerHighest.copy(alpha = 0.6f),
+        )
+    }
     MaterialTheme(colorScheme = colors) {
         val direction = if (Lang.english) LayoutDirection.Ltr else LayoutDirection.Rtl
-        CompositionLocalProvider(LocalLayoutDirection provides direction, content = content)
+        CompositionLocalProvider(
+            LocalLayoutDirection provides direction,
+            LocalGlass provides ui.glass,
+            content = content,
+        )
     }
 }

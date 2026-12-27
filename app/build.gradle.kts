@@ -12,8 +12,8 @@ android {
         applicationId = "com.a36hdr"
         minSdk = 31
         targetSdk = 35
-        versionCode = 9
-        versionName = "9.0"
+        versionCode = 10
+        versionName = "10.0"
     }
 
 
