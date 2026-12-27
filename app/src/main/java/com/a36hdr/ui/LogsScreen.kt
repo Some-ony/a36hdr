@@ -85,7 +85,7 @@ fun LogsScreen() {
         }
         if (lines.isEmpty()) Text(tr("لا توجد سجلات", "No logs"), Modifier.padding(16.dp))
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + LocalBottomSpace.current)) {
                 items(lines) { line ->
                     Text(
                         line,

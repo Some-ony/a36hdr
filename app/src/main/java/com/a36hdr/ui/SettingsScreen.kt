@@ -4,6 +4,7 @@ package com.a36hdr.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,9 @@ fun SettingsScreen(
     var rooted by remember { mutableStateOf(false) }
     var askReboot by remember { mutableStateOf(false) }
     var askReset by remember { mutableStateOf(false) }
+    var animation by remember {
+        mutableStateOf(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
+    }
     LaunchedEffect(Unit) {
         val result = withContext(Dispatchers.IO) { root("getprop ${Config.DISABLE_PROP}") }
         rooted = result.ok
@@ -102,6 +106,32 @@ fun SettingsScreen(
             }
         }
         item {
+            Section(tr("سرعة الحركات", "Animation speed")) {
+                InfoRow(
+                    tr("انتقالات النظام", "System transitions"),
+                    if (rooted) tr("الأسرع يجعل الهاتف يبدو أخف", "Faster makes the phone feel snappier") else tr("يحتاج صلاحية root", "Needs root"),
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    val choices = listOf(1f to "1×", 0.5f to "0.5×", 0f to tr("بدون", "Off"))
+                    choices.forEachIndexed { index, (scale, name) ->
+                        SegmentedButton(
+                            selected = animation == scale,
+                            enabled = rooted,
+                            onClick = {
+                                scope.launch {
+                                    val command = listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
+                                        .joinToString(" && ") { "settings put global $it $scale" }
+                                    val result = withContext(Dispatchers.IO) { root(command) }
+                                    if (result.ok) animation = scale else notify(result.output)
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+                        ) { Text("\u200E$name") }
+                    }
+                }
+            }
+        }
+        item {
             Section(tr("المظهر", "Appearance")) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     ThemeMode.entries.forEachIndexed { index, mode ->
@@ -139,15 +169,16 @@ fun SettingsScreen(
         }
         item {
             Section(tr("دليل سريع", "Quick guide")) {
-                InfoRow("1. LSPosed", tr("فعّل الموديول وحدّد «إطار النظام» و A36 HDR وتطبيقاتك، ثم أعد التشغيل.", "Enable the module, tick System Framework, A36 HDR and your apps, then reboot."))
+                InfoRow("1. LSPosed", tr("فعّل الموديول وحدّد «إطار النظام» و Galaxy Control وتطبيقاتك، ثم أعد التشغيل.", "Enable the module, tick System Framework, Galaxy Control and your apps, then reboot."))
                 InfoRow(tr("2. التطبيقات", "2. Apps"), tr("حدّدها هنا أيضاً. شغّل المفتاح الرئيسي.", "Select them here too, and turn on the main switch."))
                 InfoRow(tr("3. الفحص", "3. Check"), tr("أطفئ توفير الطاقة، ثم استخدم شاشة الفحص مع فيديو HDR.", "Turn off power saving, then use the Check screen with an HDR video."))
+                InfoRow(tr("معدل التحديث", "Refresh rate"), tr("اترك «سلاسة الحركة» على التكيّفي، وأطفئ توفير الطاقة لأنه قد يحدّه عند 60.", "Keep Motion smoothness on Adaptive and turn off power saving, which can cap it at 60."))
                 InfoRow(tr("حدود الموديول", "Limits"), tr("لا يحوّل SDR إلى HDR حقيقي، ولا يضيف Dolby Vision.", "It cannot turn SDR into real HDR or add Dolby Vision."))
             }
         }
         item {
             Section(tr("حول", "About")) {
-                InfoRow("A36 HDR", tr("الإصدار 5.0", "Version 5.0"))
+                InfoRow("Galaxy Control", tr("الإصدار 6.0", "Version 6.0"))
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },
@@ -172,7 +203,7 @@ fun SettingsScreen(
     }
     if (askReset) {
         ConfirmDialog(tr("استعادة الافتراضي", "Restore defaults"), tr("تُعاد خيارات HDR وتبقى التطبيقات المحددة.", "HDR options are reset; selected apps are kept."), { askReset = false }) {
-            update(Config.State(enabled = state.enabled, apps = state.apps))
+            update(Config.State(enabled = state.enabled, apps = state.apps, rateAll = state.rateAll, rate120 = state.rate120, rate60 = state.rate60))
         }
     }
 }

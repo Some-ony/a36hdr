@@ -33,7 +33,7 @@ fun systemHooksActive(context: Context): Boolean {
 
 data class RootResult(val ok: Boolean, val output: String)
 
-private val ROOT_HINT get() = tr("امنح A36 HDR صلاحية root من KernelSU.", "Grant A36 HDR root access in KernelSU.")
+private val ROOT_HINT get() = tr("امنح Galaxy Control صلاحية root من KernelSU.", "Grant Galaxy Control root access in KernelSU.")
 
 /** Blocking; call from Dispatchers.IO. */
 fun root(command: String, timeoutSeconds: Long = 20): RootResult = try {

@@ -16,13 +16,12 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,22 +65,15 @@ class MainActivity : ComponentActivity() {
                 val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
                 Scaffold(
-                    topBar = { TopAppBar(title = { Text(if (tab == Tab.HOME) "A36 HDR" else tab.title) }) },
+                    topBar = { TopAppBar(title = { Text(if (tab == Tab.HOME) "Galaxy Control" else tab.title) }) },
                     snackbarHost = { SnackbarHost(snackbar) },
                     bottomBar = {
-                        NavigationBar {
-                            Tab.entries.forEach {
-                                NavigationBarItem(
-                                    selected = tab == it,
-                                    onClick = { tab = it },
-                                    icon = { Icon(it.icon, contentDescription = null) },
-                                    label = { Text(it.title, maxLines = 1) },
-                                )
-                            }
-                        }
+                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it] }
                     },
                 ) { padding ->
-                    Box(Modifier.padding(padding)) {
+                    // Content scrolls behind the floating bar instead of stopping above it.
+                    CompositionLocalProvider(LocalBottomSpace provides padding.calculateBottomPadding()) {
+                    Box(Modifier.padding(top = padding.calculateTopPadding())) {
                         when (tab) {
                             Tab.HOME -> HomeScreen(state, shared, update) { tab = Tab.APPS }
                             Tab.APPS -> AppsScreen(state, update, notify)
@@ -89,6 +81,7 @@ class MainActivity : ComponentActivity() {
                             Tab.LOGS -> LogsScreen()
                             Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify)
                         }
+                    }
                     }
                 }
             }

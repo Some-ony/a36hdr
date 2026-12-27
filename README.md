@@ -1,4 +1,4 @@
-# A36 HDR
+# Galaxy Control
 
 موديول LSPosed لهاتف SM-A366B (البناء A366BXXSDDZK4، Android 17).
 

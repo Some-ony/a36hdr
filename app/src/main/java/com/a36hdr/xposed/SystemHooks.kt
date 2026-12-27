@@ -25,6 +25,10 @@ object SystemHooks {
     private const val VIDEO_ENHANCER = 14
     private const val VIDEO = 1
 
+    private const val MIN_RATE = "min_refresh_rate"
+    private const val PEAK_RATE = "peak_refresh_rate"
+    private const val SAVED_RATE = "a36hdr_saved_rate"
+
     /** Written by the monitor thread, read by the brightness hooks. */
     @Volatile
     private var topPackage: String? = null
@@ -181,12 +185,40 @@ object SystemHooks {
             }
             val state = HookPrefs.read()
             val interactive = context.getSystemService(PowerManager::class.java).isInteractive
-            topPackage = if (state.enabled && interactive && !killSwitchOn()) foreground() else null
+            topPackage = if (interactive && !killSwitchOn()) foreground() else null
+
+            guarded("refresh rate") { applyRate(topPackage?.let(state::rateFor) ?: 0) }
 
             val wanted = state.mdnie && selected(state)
             if (wanted != mdnieOn) setMdnie(wanted)
 
             guarded("cinema mode") { updateCinema(state.cinema && selected(state)) }
+        }
+
+        /**
+         * Drives the same min/peak settings DisplayModeDirector observes. The user's own values
+         * are kept in Settings.Global so they survive a reboot while an override is active.
+         */
+        private fun applyRate(rate: Int) {
+            val resolver = context.contentResolver
+            val saved = Settings.Global.getString(resolver, SAVED_RATE)
+            if (rate == 0) {
+                if (saved == null) return
+                val (min, peak) = saved.split("|", limit = 2)
+                Settings.System.putString(resolver, MIN_RATE, min.ifEmpty { null })
+                Settings.System.putString(resolver, PEAK_RATE, peak.ifEmpty { null })
+                Settings.Global.putString(resolver, SAVED_RATE, null)
+                logI("refresh rate restored")
+                return
+            }
+            val min = Settings.System.getString(resolver, MIN_RATE)
+            val peak = Settings.System.getString(resolver, PEAK_RATE)
+            if (saved == null) Settings.Global.putString(resolver, SAVED_RATE, "${min.orEmpty()}|${peak.orEmpty()}")
+            val target = rate.toFloat()
+            if (min?.toFloatOrNull() == target && peak?.toFloatOrNull() == target) return
+            Settings.System.putString(resolver, PEAK_RATE, target.toString())
+            Settings.System.putString(resolver, MIN_RATE, target.toString())
+            logI("refresh rate $rate Hz for $topPackage")
         }
 
         @Suppress("WrongConstant")

@@ -19,15 +19,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+
+/** Height covered by the floating navigation bar; scrolling lists pad their end by it. */
+val LocalBottomSpace = compositionLocalOf { 0.dp }
 
 @Composable
 fun Page(content: LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + LocalBottomSpace.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )

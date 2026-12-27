@@ -20,7 +20,23 @@ object Config {
         val cinema: Boolean = false,
         /** HDR/SDR ratio kept free at high brightness, in percent. 0 = off. */
         val headroom: Int = 0,
+        /** Refresh rate for apps without their own rule: 0 = leave the system alone, else 60 or 120. */
+        val rateAll: Int = 0,
+        val rate120: Set<String> = emptySet(),
+        val rate60: Set<String> = emptySet(),
     ) {
+        fun rateFor(pkg: String) = when (pkg) {
+            in rate60 -> 60
+            in rate120 -> 120
+            else -> rateAll
+        }
+
+        /** Gives [pkgs] their own rate; 0 removes the rule so they follow [rateAll]. */
+        fun withRate(pkgs: Collection<String>, rate: Int) = copy(
+            rate120 = if (rate == 120) rate120 + pkgs else rate120 - pkgs.toSet(),
+            rate60 = if (rate == 60) rate60 + pkgs else rate60 - pkgs.toSet(),
+        )
+
         fun writeTo(editor: SharedPreferences.Editor) {
             editor.putBoolean("enabled", enabled)
                 .putStringSet("apps", apps)
@@ -31,6 +47,9 @@ object Config {
                 .putBoolean("hdr10plus", hdr10Plus)
                 .putBoolean("cinema", cinema)
                 .putInt("headroom", headroom)
+                .putInt("rate_all", rateAll)
+                .putStringSet("rate120", rate120)
+                .putStringSet("rate60", rate60)
         }
 
         companion object {
@@ -44,6 +63,9 @@ object Config {
                 hdr10Plus = p.getBoolean("hdr10plus", false),
                 cinema = p.getBoolean("cinema", false),
                 headroom = p.getInt("headroom", 0),
+                rateAll = p.getInt("rate_all", 0),
+                rate120 = p.getStringSet("rate120", null)?.toSet() ?: emptySet(),
+                rate60 = p.getStringSet("rate60", null)?.toSet() ?: emptySet(),
             )
         }
     }

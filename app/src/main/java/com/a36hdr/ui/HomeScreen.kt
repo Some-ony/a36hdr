@@ -99,7 +99,7 @@ fun HomeScreen(
                 StatusLine(system, tr("hooks النظام تعمل (بعد الإقلاع بنحو 30 ثانية)", "System hooks running (about 30 s after boot)"))
                 if (!ready) {
                     Text(
-                        tr("فعّل الموديول في LSPosed، وحدّد «إطار النظام» و A36 HDR، ثم أعد التشغيل.", "Enable the module in LSPosed, tick System Framework and A36 HDR, then reboot."),
+                        tr("فعّل الموديول في LSPosed، وحدّد «إطار النظام» و Galaxy Control، ثم أعد التشغيل.", "Enable the module in LSPosed, tick System Framework and Galaxy Control, then reboot."),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(16.dp),
                     )
