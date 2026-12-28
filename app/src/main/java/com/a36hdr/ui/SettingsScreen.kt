@@ -2,13 +2,11 @@
 
 package com.a36hdr.ui
 
-
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import org.json.JSONObject
-import org.json.JSONArray
-
-import android.content.Intent
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
@@ -53,7 +51,7 @@ fun SettingsScreen(
     ui: UiSettings,
     updateUi: (UiSettings) -> Unit,
     notify: (String) -> Unit,
-    openApps: () -> Unit,
+    openApps: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -71,46 +69,46 @@ fun SettingsScreen(
     }
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(backupJson(state, ui).toByteArray()) }
-        }.onSuccess { notify(tr("تم الحفظ", "Saved")) }.onFailure { notify(tr("فشل الحفظ", "Save failed")) }
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { Backup.write(context, uri, state, ui) } }
+            notify(result.fold({ tr("تم حفظ الإعدادات", "Settings saved") }, { it.message ?: it.toString() }))
+        }
     }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-            val o = JSONObject(text)
-            val list = o.getJSONArray("apps")
-            val next = state.copy(
-                enabled = o.getBoolean("enabled"),
-                apps = (0 until list.length()).map { list.getString(it) }.toSet(),
-                smallLayerBoost = o.getBoolean("small"), lowPowerBoost = o.getBoolean("low"),
-                mdnie = o.getBoolean("mdnie"), windowHdr = o.getBoolean("window"),
-                hdr10Plus = o.getBoolean("hdr10"), cinema = o.getBoolean("cinema"),
-                headroom = o.getInt("headroom"),
-            )
-            update(next)
-            updateUi(ui.copy(glass = o.getBoolean("glass"), haptics = o.getBoolean("haptics")))
-        }.onSuccess { notify(tr("تم الاسترجاع", "Restored")) }.onFailure { notify(tr("ملف غير صالح", "Invalid file")) }
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val data = Backup.read(context, uri)
+                    DownloadRing.save(context, data.ring)
+                    // These need root; the rest is restored without it.
+                    val rate = RefreshRate.apply(context, data.state.rate)
+                    val camera = if (data.camera.isEmpty()) null else CameraModule.save(context, data.camera)
+                    data to (rate.ok && camera?.ok != false)
+                }
+            }
+            result.onSuccess { (data, complete) ->
+                update(data.state)
+                updateUi(data.ui)
+                notify(
+                    if (complete) tr("تمت الاستعادة. للكاميرا اضغط باتش", "Restored. Press Patch in Camera to apply it")
+                    else tr("تمت الاستعادة، وبعض الأجزاء تحتاج روت", "Restored; some parts need root"),
+                )
+            }.onFailure { notify(it.message ?: it.toString()) }
+        }
     }
 
     Page {
         item {
-            Section(tr("التطبيقات والتحكم", "Apps and controls"), Icons.Filled.Star) {
-                ListItem(
-                    headlineContent = { Text(tr("تطبيقات HDR", "HDR apps")) },
-                    supportingContent = { Text(tr("${state.apps.size} محددة", "${state.apps.size} selected")) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(onClick = openApps),
+            Section(tr("التطبيقات", "Apps"), Icons.AutoMirrored.Filled.List) {
+                LinkRow("HDR", tr("المحددة: ${state.apps.size}", "Selected: ${state.apps.size}")) { openApps("hdr") }
+                LinkRow(
+                    tr("معدل التحديث لكل تطبيق", "Refresh rate per app"),
+                    "\u200E120 Hz: ${state.rate120.size}  ·  60 Hz: ${state.rate60.size}",
+                ) { openApps("rate") }
+                InfoRow(
+                    tr("ملاحظة", "Note"),
+                    tr("يحتاج LSPosed مع تحديد «إطار النظام»", "Needs LSPosed with System Framework ticked"),
                 )
-                SwitchRow(tr("اهتزاز عند اللمس", "Vibration feedback"), tr("يتبع إعداد اللمس في النظام", "Follows the system touch setting"), ui.haptics) {
-                    updateUi(ui.copy(haptics = it))
-                }
-                OutlinedButton(onClick = { save.launch("galaxy-control.json") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Text(tr("حفظ الإعدادات", "Back up settings"))
-                }
-                OutlinedButton(onClick = { load.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Text(tr("استرجاع الإعدادات", "Restore settings"))
-                }
             }
         }
         item {
@@ -199,9 +197,32 @@ fun SettingsScreen(
                         ) { Text(mode.label) }
                     }
                 }
-                SwitchRow(tr("زجاج سائل", "Liquid glass"), tr("أطفئه للواجهة المسطحة", "Off = flat UI"), ui.glass) { updateUi(ui.copy(glass = it)) }
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    CardStyle.entries.forEachIndexed { index, style ->
+                        SegmentedButton(
+                            selected = ui.style == style,
+                            onClick = { updateUi(ui.copy(style = style)) },
+                            shape = SegmentedButtonDefaults.itemShape(index, CardStyle.entries.size),
+                        ) { Text(style.label) }
+                    }
+                }
+                SwitchRow(tr("اهتزاز عند اللمس", "Vibration feedback"), tr("يتبع إعداد اهتزاز اللمس في الهاتف", "Follows the phone's touch vibration setting"), ui.haptics) { updateUi(ui.copy(haptics = it)) }
                 SwitchRow(tr("أسود حالك", "Pitch black"), tr("خلفية سوداء تماماً لشاشة AMOLED", "True black background for AMOLED"), ui.pitchBlack) { updateUi(ui.copy(pitchBlack = it)) }
                 SwitchRow(tr("ألوان ديناميكية", "Dynamic colour"), tr("من خلفية الشاشة", "From your wallpaper"), ui.dynamicColor) { updateUi(ui.copy(dynamicColor = it)) }
+            }
+        }
+        item { RingSection(notify) }
+        item {
+            Section(tr("النسخ الاحتياطي", "Backup"), Icons.Filled.Refresh) {
+                OutlinedButton(onClick = { save.launch("galaxy-control-settings.json") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text(tr("حفظ الإعدادات", "Save settings"))
+                }
+                OutlinedButton(
+                    onClick = { load.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                ) {
+                    Text(tr("استعادة من ملف", "Restore from a file"))
+                }
             }
         }
         item {
@@ -229,7 +250,7 @@ fun SettingsScreen(
         item {
             Section(tr("دليل سريع", "Quick guide"), Icons.Filled.Info) {
                 InfoRow("1. LSPosed", tr("فعّل الموديول وحدّد «إطار النظام» و Galaxy Control وتطبيقاتك، ثم أعد التشغيل.", "Enable the module, tick System Framework, Galaxy Control and your apps, then reboot."))
-                InfoRow(tr("2. التطبيقات", "2. Apps"), tr("حدّدها هنا أيضاً. شغّل المفتاح الرئيسي.", "Select them here too, and turn on the main switch."))
+                InfoRow(tr("2. التطبيقات", "2. Apps"), tr("حدّدها أعلى هذه الصفحة أيضاً، ثم شغّل HDR من الرئيسية.", "Select them at the top of this page too, then turn HDR on from Home."))
                 InfoRow(tr("3. الفحص", "3. Check"), tr("أطفئ توفير الطاقة، ثم استخدم شاشة الفحص مع فيديو HDR.", "Turn off power saving, then use the Check screen with an HDR video."))
                 InfoRow(tr("معدل التحديث", "Refresh rate"), tr("تختاره من الرئيسية ويشمل كل الهاتف، ويحتاج روت فقط. توفير الطاقة قد يحدّه عند 60.", "Set it on Home; it covers the whole phone and only needs root. Power saving can cap it at 60."))
                 InfoRow(tr("زر القائمة السريعة", "Quick Settings button"), tr("اسحب القائمة، اضغط القلم أو +، ثم أضف «معدل التحديث».", "Open Quick Settings, tap edit or +, then add the refresh rate button."))
@@ -238,12 +259,12 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                ListItem(
-                    headlineContent = { Text("Galaxy Control") },
-                    supportingContent = { Text(tr("الإصدار 14.0 · 🥚 ${Eggs.found(context)}/${Eggs.TOTAL}", "Version 14.0 · 🥚 ${Eggs.found(context)}/${Eggs.TOTAL}")) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { Eggs.hit(context, "version", 7, "صرت مطوّر... للرسمات بس 🛠️", "You are now a developer... of doodles 🛠️") },
-                )
+                InfoRow("Galaxy Control", tr("الإصدار 13.0", "Version 13.0"))
+                LinkRow("hxreborn", tr("فكرة حلقة التنزيل: punch-hole-download-progress (GPL-3.0)", "Download ring idea: punch-hole-download-progress (GPL-3.0)")) {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/hxreborn/punch-hole-download-progress"))
+                    runCatching { context.startActivity(intent) }
+                        .onFailure { notify(tr("لا يوجد تطبيق يفتح الرابط", "No app can open the link")) }
+                }
                 ListItem(
                     headlineContent = { Text("Telegram") },
                     supportingContent = { Text("\u200E@asaadkhy") },
@@ -268,14 +289,18 @@ fun SettingsScreen(
     }
     if (askReset) {
         ConfirmDialog(tr("استعادة الافتراضي", "Restore defaults"), tr("تُعاد خيارات HDR وتبقى التطبيقات المحددة.", "HDR options are reset; selected apps are kept."), { askReset = false }) {
-            update(Config.State(enabled = state.enabled, apps = state.apps, rate = state.rate))
+            update(Config.State(enabled = state.enabled, apps = state.apps, rate = state.rate, rate120 = state.rate120, rate60 = state.rate60))
         }
     }
 }
 
-private fun backupJson(s: Config.State, ui: UiSettings): String = JSONObject()
-    .put("enabled", s.enabled).put("apps", JSONArray(s.apps.toList()))
-    .put("small", s.smallLayerBoost).put("low", s.lowPowerBoost).put("mdnie", s.mdnie)
-    .put("window", s.windowHdr).put("hdr10", s.hdr10Plus).put("cinema", s.cinema)
-    .put("headroom", s.headroom).put("glass", ui.glass).put("haptics", ui.haptics)
-    .toString(2)
+@Composable
+private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
+    val buzz = LocalBuzz.current
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable { buzz(); onClick() },
+    )
+}

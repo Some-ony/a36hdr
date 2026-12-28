@@ -1,5 +1,10 @@
 package com.a36hdr.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -32,13 +37,14 @@ data class NavItem(val title: String, val icon: ImageVector)
 
 @Composable
 fun FloatingNav(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit) {
-    val tap = rememberTap()
+    val buzz = LocalBuzz.current
     Box(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             shape = CircleShape,
+            modifier = Modifier.liquidSheen(CircleShape),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
             shadowElevation = if (LocalGlass.current) 0.dp else 8.dp,
@@ -50,6 +56,7 @@ fun FloatingNav(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit) {
             ) {
                 items.forEachIndexed { index, item ->
                     val active = index == selected
+                    val source = remember { MutableInteractionSource() }
                     val background by animateColorAsState(
                         if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                         label = "nav",
@@ -57,9 +64,11 @@ fun FloatingNav(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit) {
                     Row(
                         Modifier.height(48.dp)
                             .widthIn(min = 48.dp)
+                            .bounce(source)
+                            .animateContentSize(spring(dampingRatio = Spring.DampingRatioMediumBouncy))
                             .clip(CircleShape)
                             .background(background)
-                            .selectable(selected = active, role = Role.Tab) { tap(); onSelect(index) }
+                            .selectable(selected = active, interactionSource = source, indication = null, role = Role.Tab) { buzz(); onSelect(index) }
                             .padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,

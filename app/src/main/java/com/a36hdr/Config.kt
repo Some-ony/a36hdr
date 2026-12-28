@@ -22,7 +22,16 @@ object Config {
         val headroom: Int = 0,
         /** Refresh rate for the whole phone: 0 = leave the system alone, else 60 or 120. */
         val rate: Int = 0,
+        /** Apps that override the phone-wide rate while in the foreground (needs the LSPosed hooks). */
+        val rate120: Set<String> = emptySet(),
+        val rate60: Set<String> = emptySet(),
     ) {
+        fun rateFor(pkg: String) = when (pkg) {
+            in rate60 -> 60
+            in rate120 -> 120
+            else -> 0
+        }
+
         fun writeTo(editor: SharedPreferences.Editor) {
             editor.putBoolean("enabled", enabled)
                 .putStringSet("apps", apps)
@@ -34,6 +43,8 @@ object Config {
                 .putBoolean("cinema", cinema)
                 .putInt("headroom", headroom)
                 .putInt("rate_all", rate)
+                .putStringSet("rate120", rate120)
+                .putStringSet("rate60", rate60)
         }
 
         companion object {
@@ -48,6 +59,8 @@ object Config {
                 cinema = p.getBoolean("cinema", false),
                 headroom = p.getInt("headroom", 0),
                 rate = p.getInt("rate_all", 0),
+                rate120 = p.getStringSet("rate120", null)?.toSet() ?: emptySet(),
+                rate60 = p.getStringSet("rate60", null)?.toSet() ?: emptySet(),
             )
         }
     }

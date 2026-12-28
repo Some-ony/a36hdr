@@ -1,8 +1,12 @@
 package com.a36hdr.ui
 
-
-import androidx.compose.animation.core.*
-
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -26,22 +30,28 @@ enum class ThemeMode(private val ar: String, private val en: String) {
 }
 
 /** Look-and-feel only; kept apart from the settings that the hooks read. */
+enum class CardStyle(private val ar: String, private val en: String) {
+    FLAT("مسطّح", "Flat"), GLASS("زجاجي", "Glass"), LIQUID("سائل", "Liquid");
+
+    val label get() = tr(ar, en)
+}
+
 data class UiSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val english: Boolean = false,
-    val glass: Boolean = false,
-    val pitchBlack: Boolean = false,
+    val style: CardStyle = CardStyle.FLAT,
     val haptics: Boolean = true,
+    val pitchBlack: Boolean = false,
 ) {
     fun save(context: Context) {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit()
             .putString("theme", theme.name)
             .putBoolean("dynamic", dynamicColor)
             .putBoolean("english", english)
-            .putBoolean("glass", glass)
-            .putBoolean("black", pitchBlack)
+            .putString("style", style.name)
             .putBoolean("haptics", haptics)
+            .putBoolean("black", pitchBlack)
             .apply()
     }
 
@@ -53,7 +63,9 @@ data class UiSettings(
             Lang.english = english
             return UiSettings(
                 theme ?: ThemeMode.SYSTEM, prefs.getBoolean("dynamic", true), english,
-                prefs.getBoolean("glass", true), prefs.getBoolean("black", false), prefs.getBoolean("haptics", true),
+                CardStyle.entries.firstOrNull { it.name == prefs.getString("style", null) }
+                    ?: if (prefs.getBoolean("glass", false)) CardStyle.GLASS else CardStyle.FLAT,
+                prefs.getBoolean("haptics", true), prefs.getBoolean("black", false),
             )
         }
     }
@@ -87,7 +99,7 @@ fun A36Theme(ui: UiSettings, content: @Composable () -> Unit) {
             surfaceContainerHighest = Color(0xFF1A1A1A),
         )
     }
-    if (ui.glass) {
+    if (ui.style != CardStyle.FLAT) {
         // Translucent containers over the gradient; dialogs and menus stay nearly solid to remain readable.
         colors = colors.copy(
             surfaceContainer = colors.surfaceContainer.copy(alpha = 0.55f),
@@ -97,13 +109,23 @@ fun A36Theme(ui: UiSettings, content: @Composable () -> Unit) {
     }
     MaterialTheme(colorScheme = colors) {
         val direction = if (Lang.english) LayoutDirection.Ltr else LayoutDirection.Rtl
+        val view = LocalView.current
+        val buzz: () -> Unit = {
+            if (ui.haptics) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        }
+        // Read only while drawing, so the animation never recomposes the screen.
+        val sheen = if (ui.style == CardStyle.LIQUID) {
+            rememberInfiniteTransition(label = "liquid").animateFloat(
+                0f, 1f, infiniteRepeatable(tween(7_000, easing = LinearEasing)), label = "phase",
+            )
+        } else {
+            null
+        }
         CompositionLocalProvider(
             LocalLayoutDirection provides direction,
-            LocalGlass provides ui.glass,
-            LocalHaptics provides ui.haptics,
-            LocalPhase provides rememberInfiniteTransition(label = "sky").animateFloat(
-                0f, 6.2832f, infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "phase",
-            ),
+            LocalGlass provides (ui.style != CardStyle.FLAT),
+            LocalSheen provides sheen,
+            LocalBuzz provides buzz,
             content = content,
         )
     }

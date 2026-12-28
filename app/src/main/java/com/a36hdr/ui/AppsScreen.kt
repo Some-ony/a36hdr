@@ -2,6 +2,9 @@
 
 package com.a36hdr.ui
 
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
@@ -73,7 +76,25 @@ private val SUGGESTED = setOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (String) -> Unit) {
+fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (String) -> Unit, rates: Boolean) {
+    var rate by rememberSaveable { mutableStateOf(120) }
+    val picked = if (!rates) state.apps else if (rate == 120) state.rate120 else state.rate60
+    // One app has at most one rate, so picking it for one removes it from the other.
+    val pick: (Set<String>, Boolean) -> Unit = { pkgs, on ->
+        update(
+            when {
+                !rates -> state.copy(apps = if (on) state.apps + pkgs else state.apps - pkgs)
+                rate == 120 -> state.copy(
+                    rate120 = if (on) state.rate120 + pkgs else state.rate120 - pkgs,
+                    rate60 = if (on) state.rate60 - pkgs else state.rate60,
+                )
+                else -> state.copy(
+                    rate60 = if (on) state.rate60 + pkgs else state.rate60 - pkgs,
+                    rate120 = if (on) state.rate120 - pkgs else state.rate120,
+                )
+            },
+        )
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
@@ -89,13 +110,29 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
     val shown = all.filter { app ->
         (app.label.contains(query, true) || app.pkg.contains(query, true)) && when (filter) {
             AppFilter.ALL -> true
-            AppFilter.SELECTED -> app.pkg in state.apps
+            AppFilter.SELECTED -> app.pkg in picked
             AppFilter.USER -> !app.system
             AppFilter.SYSTEM -> app.system
         }
     }
 
     Column(Modifier.fillMaxSize()) {
+        if (rates) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                listOf(120, 60).forEachIndexed { index, value ->
+                    SegmentedButton(
+                        selected = rate == value,
+                        onClick = { rate = value },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2),
+                    ) { Text("\u200E$value Hz") }
+                }
+            }
+            Text(
+                tr("يطبَّق أثناء فتح التطبيق المحدد، ويحتاج موديول LSPosed.", "Applies while a checked app is open. Needs the LSPosed module."),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -116,20 +153,20 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
         }
         FlowRow(Modifier.padding(horizontal = 4.dp)) {
             val visible = shown.map { it.pkg }
-            TextButton(onClick = { update(state.copy(apps = state.apps + visible)) }) { Text(tr("تحديد الكل", "Select all")) }
-            TextButton(onClick = { update(state.copy(apps = state.apps - visible.toSet())) }) { Text(tr("إلغاء الكل", "Deselect all")) }
-            TextButton(onClick = {
+            TextButton(onClick = { pick(visible.toSet(), true) }) { Text(tr("تحديد الكل", "Select all")) }
+            TextButton(onClick = { pick(visible.toSet(), false) }) { Text(tr("إلغاء الكل", "Deselect all")) }
+            if (!rates) TextButton(onClick = {
                 val found = all.map { it.pkg }.filter { it in SUGGESTED }
                 update(state.copy(apps = state.apps + found))
                 notify(tr("حُددت ${found.size} تطبيقات مقترحة. أضفها أيضاً في Scope.", "Selected ${found.size} suggested apps. Add them to the LSPosed scope too."))
             }) { Text(tr("المقترحة", "Suggested")) }
-            Text(tr("المحدد: ${state.apps.size}", "Selected: ${state.apps.size}"), modifier = Modifier.padding(12.dp))
+            Text(tr("المحدد: ${picked.size}", "Selected: ${picked.size}"), modifier = Modifier.padding(12.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = LocalBottomSpace.current),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(shown, key = { it.pkg }) { app ->
-                val checked = app.pkg in state.apps
+                val checked = app.pkg in picked
                 var menu by remember { mutableStateOf(false) }
                 ListItem(
                     leadingContent = { Image(app.icon.asImageBitmap(), null, Modifier.size(40.dp)) },
@@ -162,7 +199,7 @@ fun AppsScreen(state: Config.State, update: (Config.State) -> Unit, notify: (Str
                         else MaterialTheme.colorScheme.surfaceContainer,
                     ),
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).toggleable(value = checked) { on ->
-                        update(state.copy(apps = if (on) state.apps + app.pkg else state.apps - app.pkg))
+                        pick(setOf(app.pkg), on)
                     },
                 )
             }

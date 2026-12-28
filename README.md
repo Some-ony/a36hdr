@@ -9,3 +9,9 @@
 
 ## الإصدار 2.0
 خمس شاشات: الرئيسية، التطبيقات، الفحص، السجلات، الإعدادات.
+
+## 13.0
+- App selection moved to Settings (HDR, and 120/60 Hz per app).
+- Card styles: Flat, Glass, Liquid. Vibration feedback. Save/restore settings.
+- Camera beta switches: portrait effects, extra zoom, Camera Assistant.
+- Download ring around the camera hole. Idea from hxreborn/punch-hole-download-progress (GPL-3.0); no code copied.

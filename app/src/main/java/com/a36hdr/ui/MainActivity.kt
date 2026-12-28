@@ -2,23 +2,19 @@
 
 package com.a36hdr.ui
 
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-
-import androidx.activity.compose.BackHandler
-
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -96,34 +92,40 @@ class MainActivity : ComponentActivity() {
                 val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
                 var logs by rememberSaveable { mutableStateOf(false) }
-                var apps by rememberSaveable { mutableStateOf(false) }
-                BackHandler(apps || logs) { if (logs) logs = false else apps = false }
+                // The app picker opened from Settings: "" closed, "hdr" or "rate".
+                var picking by rememberSaveable { mutableStateOf("") }
+                BackHandler(enabled = picking.isNotEmpty() || logs) { if (logs) logs = false else picking = "" }
                 val colors = MaterialTheme.colorScheme
+                val backdrop = if (ui.style != CardStyle.FLAT) {
+                    Brush.linearGradient(
+                        listOf(colors.primaryContainer, colors.background, colors.tertiaryContainer, colors.background),
+                    )
+                } else {
+                    SolidColor(colors.background)
+                }
 
+                Box(Modifier.background(backdrop)) {
+                LiquidBackdrop()
                 Scaffold(
-                    modifier = Modifier.liquidBackdrop(ui.glass),
                     containerColor = Color.Transparent,
                     contentColor = colors.onBackground,
                     topBar = {
                         TopAppBar(
                             title = {
-                                EggDialog()
                                 Text(
                                     when {
                                         logs -> tr("السجلات", "Logs")
-                                        apps -> tr("التطبيقات", "Apps")
+                                        picking == "hdr" -> tr("تطبيقات HDR", "HDR apps")
+                                        picking == "rate" -> tr("معدل كل تطبيق", "Refresh rate per app")
                                         tab == Tab.HOME -> "Galaxy Control"
                                         else -> tab.title
-                                    },
-                                    modifier = Modifier.pointerInput(Unit) {
-                                        detectTapGestures(
-                                            onTap = { Eggs.hit(context, "title", 7, "عنوان حساس للدغدغة 😂", "The title is ticklish 😂") },
-                                            onLongPress = { Eggs.hit(context, "secret", 1, "سر: الراكون هو المدير الحقيقي 👑", "Secret: the raccoon is the real boss 👑") },
-                                        )
                                     },
                                 )
                             },
                             actions = {
+                                if (picking.isNotEmpty() && !logs) {
+                                    IconButton(onClick = { picking = "" }) { Icon(Icons.Filled.Check, tr("تم", "Done")) }
+                                }
                                 IconButton(onClick = { logs = !logs }) {
                                     Icon(
                                         if (logs) Icons.Filled.Close else Icons.AutoMirrored.Filled.List,
@@ -136,20 +138,25 @@ class MainActivity : ComponentActivity() {
                     },
                     snackbarHost = { SnackbarHost(snackbar) },
                     bottomBar = {
-                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it]; logs = false; apps = false }
+                        FloatingNav(Tab.entries.map { NavItem(it.title, it.icon) }, tab.ordinal) { tab = Tab.entries[it]; logs = false; picking = "" }
                     },
                 ) { padding ->
                     // Content scrolls behind the floating bar instead of stopping above it.
                     CompositionLocalProvider(LocalBottomSpace provides padding.calculateBottomPadding()) {
                     Box(Modifier.padding(top = padding.calculateTopPadding())) {
-                        if (logs) LogsScreen() else if (apps) AppsScreen(state, update, notify) else when (tab) {
+                        if (logs) LogsScreen() else if (picking.isNotEmpty()) {
+                            AppsScreen(state, update, notify, rates = picking == "rate")
+                        } else when (tab) {
                             Tab.HOME -> HomeScreen(state, shared, update) { tab = Tab.CAMERA }
                             Tab.CAMERA -> CameraScreen(notify)
                             Tab.CHECK -> CheckScreen()
-                            Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify) { apps = true }
+                            Tab.SETTINGS -> SettingsScreen(state, update, ui, { ui = it; Lang.english = it.english; it.save(context) }, notify) {
+                                picking = it
+                            }
                         }
                     }
                     }
+                }
                 }
             }
         }

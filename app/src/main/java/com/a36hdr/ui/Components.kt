@@ -1,11 +1,5 @@
 package com.a36hdr.ui
 
-
-import androidx.compose.animation.core.*
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,9 +61,9 @@ fun Section(title: String, icon: ImageVector? = null, content: @Composable Colum
         }
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = if (LocalGlass.current && shaderGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             border = if (LocalGlass.current) glassBorder() else null,
-            modifier = Modifier.fillMaxWidth().liquidGlass(28.dp, MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth().liquidSheen(RoundedCornerShape(28.dp)),
         ) {
             Column(Modifier.padding(vertical = 12.dp), content = content)
         }
@@ -78,19 +72,7 @@ fun Section(title: String, icon: ImageVector? = null, content: @Composable Colum
 
 /** Thin light edge that makes a translucent surface read as glass. */
 @Composable
-fun glassBorder(): BorderStroke {
-    val c = MaterialTheme.colorScheme.onSurface
-    val x by rememberInfiniteTransition(label = "edge").animateFloat(
-        0f, 1400f, infiniteRepeatable(tween(5000, easing = LinearEasing), RepeatMode.Reverse), label = "x",
-    )
-    return BorderStroke(
-        1.5.dp,
-        Brush.linearGradient(
-            listOf(c.copy(alpha = 0.08f), c.copy(alpha = 0.55f), c.copy(alpha = 0.08f)),
-            start = Offset(x - 350f, 0f), end = Offset(x, 350f),
-        ),
-    )
-}
+fun glassBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
 
 @Composable
 fun InfoRow(title: String, value: String) {
@@ -109,13 +91,13 @@ fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    val tap = rememberTap()
+    val buzz = LocalBuzz.current
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(value = checked, enabled = enabled, onValueChange = { tap(); onChange(it) }),
+        modifier = Modifier.toggleable(value = checked, enabled = enabled, onValueChange = { buzz(); onChange(it) }),
     )
 }
 

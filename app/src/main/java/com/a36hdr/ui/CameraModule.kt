@@ -15,12 +15,13 @@ object CameraModule {
     private const val ASSET = "Asaadkhy_Camera.zip"
 
     /** versionCode of the bundled module; an older installed one is offered an update. */
-    private const val BUNDLED_VERSION = 14
+    private const val BUNDLED_VERSION = 15
 
     /** Keys and defaults as written by the module's common.sh. */
     val DEFAULTS = mapOf(
         "CORE" to "1", "FF" to "1", "STEADY60" to "off", "HLOCK" to "0", "FRONTSTEADY" to "0",
         "REPAIR" to "0", "RAWUI" to "0", "MOREVIDEO" to "0", "MOREPHOTO" to "0", "LOGVIDEO" to "0",
+        "PORTRAITX" to "0", "ZOOMX" to "0", "ASSISTX" to "0",
     )
 
     data class Status(
@@ -71,18 +72,24 @@ object CameraModule {
     }
 
     /** Writes the chosen switches into the module's settings file and runs its patcher. */
-    fun patch(context: Context, config: Map<String, String>): RootResult {
+    fun patch(context: Context, config: Map<String, String>): RootResult = run(context, config, apply = true)
+
+    /** Stores the switches without patching, used when restoring a backup. */
+    fun save(context: Context, config: Map<String, String>): RootResult = run(context, config, apply = false)
+
+    private fun run(context: Context, config: Map<String, String>, apply: Boolean): RootResult {
         // Only known keys with plain values reach the shell.
         val pairs = config.filter { (k, v) -> k in DEFAULTS && v.matches(Regex("[a-z0-9]+")) }
             .map { (k, v) -> "$k=$v" }.joinToString(" ")
+        val patcher = if (apply) "rm -f $DIR/disable $DIR/skip_mount; sh $DIR/apply.sh 2>&1" else "true"
         return root(
-            "rm -f $DIR/disable $DIR/skip_mount; touch $CONF; " +
+            "touch $CONF; " +
                 "for kv in $pairs; do k=${'$'}{kv%%=*}; " +
                 "if grep -q \"^${'$'}k=\" $CONF; then sed -i \"s/^${'$'}k=.*/${'$'}kv/\" $CONF; " +
                 "else echo \"${'$'}kv\" >> $CONF; fi; done; " +
-                "sh $DIR/apply.sh 2>&1",
+                patcher,
             120,
-        ).also { AppLog.result(context, "camera patch [$pairs]", it) }
+        ).also { AppLog.result(context, "camera ${if (apply) "patch" else "save"} [$pairs]", it) }
     }
 
     /** The module's own rollback: unmounts, disables the module and clears camera app prefs. */

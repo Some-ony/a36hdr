@@ -51,6 +51,12 @@ private val VIDEO = listOf(
     Option("REPAIR", "إخفاء الأوضاع غير المدعومة", "Hide unbacked modes", "يزيل 4K60 و 1080p120", "Removes 4K60 and 1080p120"),
 )
 
+private val BETA = listOf(
+    Option("PORTRAITX", "تأثيرات البورتريه", "Portrait effects", "بوكيه بعدسة واحدة ووضع فيديو بورتريه", "Single-lens bokeh and portrait video mode"),
+    Option("ZOOMX", "زوم إضافي 20×", "Extra zoom 20×", "رقمي، فالجودة تقل", "Digital, so quality drops"),
+    Option("ASSISTX", "مزايا Camera Assistant", "Camera Assistant features", "تظهر داخل تطبيق Camera Assistant من Galaxy Store", "Shown in the Camera Assistant app from Galaxy Store"),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CameraScreen(notify: (String) -> Unit) {
@@ -138,6 +144,12 @@ fun CameraScreen(notify: (String) -> Unit) {
                         }
                     }
                     VIDEO.forEach { toggle(it) }
+                }
+            }
+            item {
+                Section(tr("تجريبي (Beta)", "Beta"), Icons.Filled.Star) {
+                    InfoRow(tr("قد تعطّل الكاميرا", "May crash the camera"), tr("فعّل واحداً كل مرة، ثم Patch وجرّب. للرجوع أطفئه و Patch.", "Turn on one at a time, then Patch and test. To undo, turn it off and Patch."))
+                    BETA.forEach { toggle(it) }
                 }
             }
             if (current.installed) {

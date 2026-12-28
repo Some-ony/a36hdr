@@ -25,6 +25,11 @@ object SystemHooks {
     private const val VIDEO_ENHANCER = 14
     private const val VIDEO = 1
 
+    private const val MIN_RATE = "min_refresh_rate"
+    private const val PEAK_RATE = "peak_refresh_rate"
+    private const val RATE_MODE = "refresh_rate_mode"
+    private const val SAVED_RATE = "a36hdr_app_rate_saved"
+
     /** Written by the monitor thread, read by the brightness hooks. */
     @Volatile
     private var topPackage: String? = null
@@ -186,7 +191,42 @@ object SystemHooks {
             val wanted = state.mdnie && selected(state)
             if (wanted != mdnieOn) setMdnie(wanted)
 
+            guarded("app refresh rate") { applyRate(topPackage?.let(state::rateFor) ?: 0) }
+
             guarded("cinema mode") { updateCinema(state.cinema && selected(state)) }
+        }
+
+        /**
+         * Per-app rate on top of the phone-wide one: the current settings are saved, overridden
+         * while the app is in front, then put back. The app deletes the saved value when it
+         * changes the phone-wide rate, so the new one is picked up.
+         */
+        private fun applyRate(rate: Int) {
+            val resolver = context.contentResolver
+            val saved = Settings.Global.getString(resolver, SAVED_RATE)
+            if (rate == 0) {
+                if (saved == null) return
+                val values = saved.split("|")
+                fun old(index: Int) = values.getOrNull(index)?.ifEmpty { null }
+                Settings.System.putString(resolver, MIN_RATE, old(0))
+                Settings.System.putString(resolver, PEAK_RATE, old(1))
+                old(2)?.let { Settings.Secure.putString(resolver, RATE_MODE, it) }
+                Settings.Global.putString(resolver, SAVED_RATE, null)
+                return
+            }
+            val min = Settings.System.getString(resolver, MIN_RATE)
+            val peak = Settings.System.getString(resolver, PEAK_RATE)
+            val mode = Settings.Secure.getString(resolver, RATE_MODE)
+            if (saved == null) {
+                Settings.Global.putString(resolver, SAVED_RATE, "${min.orEmpty()}|${peak.orEmpty()}|${mode.orEmpty()}")
+            }
+            val target = rate.toFloat()
+            val targetMode = if (rate == 120) "2" else "0"
+            if (min?.toFloatOrNull() == target && peak?.toFloatOrNull() == target && mode == targetMode) return
+            Settings.Secure.putString(resolver, RATE_MODE, targetMode)
+            Settings.System.putString(resolver, PEAK_RATE, target.toString())
+            Settings.System.putString(resolver, MIN_RATE, target.toString())
+            logI("refresh rate $rate Hz for $topPackage")
         }
 
         @Suppress("WrongConstant")

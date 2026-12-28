@@ -58,7 +58,7 @@ fun GreetingHeader() {
         shape = RoundedCornerShape(28.dp),
         color = colors.primaryContainer,
         border = if (LocalGlass.current) glassBorder() else null,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().liquidSheen(RoundedCornerShape(28.dp)),
     ) {
         Box(Modifier.height(132.dp)) {
             Canvas(Modifier.matchParentSize()) {
