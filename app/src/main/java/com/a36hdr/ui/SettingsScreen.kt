@@ -259,7 +259,7 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                InfoRow("Galaxy Control", tr("الإصدار 13.0", "Version 13.0"))
+                InfoRow("Galaxy Control", tr("الإصدار 13.1", "Version 13.1"))
                 LinkRow("hxreborn", tr("فكرة حلقة التنزيل: punch-hole-download-progress (GPL-3.0)", "Download ring idea: punch-hole-download-progress (GPL-3.0)")) {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/hxreborn/punch-hole-download-progress"))
                     runCatching { context.startActivity(intent) }

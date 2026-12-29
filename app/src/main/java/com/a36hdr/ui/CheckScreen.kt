@@ -72,6 +72,7 @@ fun CheckScreen() {
                 }
             }
         }
+        item { Camera2Section() }
         item {
             Section(tr("قدرات العتاد", "Hardware capabilities")) {
                 if (caps.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
