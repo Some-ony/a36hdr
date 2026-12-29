@@ -59,6 +59,8 @@ fun SettingsScreen(
     var rooted by remember { mutableStateOf(false) }
     var askReboot by remember { mutableStateOf(false) }
     var askReset by remember { mutableStateOf(false) }
+    var taps by remember { mutableStateOf(0) }
+    var game by remember { mutableStateOf(false) }
     var animation by remember {
         mutableStateOf(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
     }
@@ -79,7 +81,6 @@ fun SettingsScreen(
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val data = Backup.read(context, uri)
-                    DownloadRing.save(context, data.ring)
                     // These need root; the rest is restored without it.
                     val rate = RefreshRate.apply(context, data.state.rate)
                     val camera = if (data.camera.isEmpty()) null else CameraModule.save(context, data.camera)
@@ -211,7 +212,6 @@ fun SettingsScreen(
                 SwitchRow(tr("ألوان ديناميكية", "Dynamic colour"), tr("من خلفية الشاشة", "From your wallpaper"), ui.dynamicColor) { updateUi(ui.copy(dynamicColor = it)) }
             }
         }
-        item { RingSection(notify) }
         item {
             Section(tr("النسخ الاحتياطي", "Backup"), Icons.Filled.Refresh) {
                 OutlinedButton(onClick = { save.launch("galaxy-control-settings.json") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -259,11 +259,12 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                InfoRow("Galaxy Control", tr("الإصدار 13.1", "Version 13.1"))
-                LinkRow("hxreborn", tr("فكرة حلقة التنزيل: punch-hole-download-progress (GPL-3.0)", "Download ring idea: punch-hole-download-progress (GPL-3.0)")) {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/hxreborn/punch-hole-download-progress"))
-                    runCatching { context.startActivity(intent) }
-                        .onFailure { notify(tr("لا يوجد تطبيق يفتح الرابط", "No app can open the link")) }
+                LinkRow("Galaxy Control", tr("الإصدار 14.0", "Version 14.0") + "\nby Mohammad Asaad Khayata") {
+                    taps++
+                    if (taps >= 7) {
+                        taps = 0
+                        game = true
+                    }
                 }
                 ListItem(
                     headlineContent = { Text("Telegram") },
@@ -279,6 +280,7 @@ fun SettingsScreen(
         }
     }
 
+    if (game) RaccoonGame { game = false }
     if (askReboot) {
         ConfirmDialog(tr("إعادة التشغيل", "Reboot"), tr("سيعاد تشغيل الهاتف الآن.", "The phone will reboot now."), { askReboot = false }) {
             scope.launch {

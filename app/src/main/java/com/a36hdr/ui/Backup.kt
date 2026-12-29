@@ -10,12 +10,11 @@ import org.json.JSONObject
 object Backup {
     private const val ID = "galaxy-control"
 
-    data class Data(val state: Config.State, val ui: UiSettings, val camera: Map<String, String>, val ring: DownloadRing.Prefs)
+    data class Data(val state: Config.State, val ui: UiSettings, val camera: Map<String, String>)
 
     /** Blocking: reading the camera switches needs root. */
     fun write(context: Context, uri: Uri, state: Config.State, ui: UiSettings) {
         val camera = CameraModule.status()
-        val ring = DownloadRing.load(context)
         val json = JSONObject()
             .put("app", ID)
             .put(
@@ -34,7 +33,6 @@ object Backup {
                     .put("theme", ui.theme.name).put("dynamicColor", ui.dynamicColor).put("english", ui.english)
                     .put("style", ui.style.name).put("haptics", ui.haptics).put("pitchBlack", ui.pitchBlack),
             )
-            .put("ring", JSONObject().put("color", ring.color).put("size", ring.size.toDouble()).put("offset", ring.offset.toDouble()))
         if (camera.rooted) json.put("camera", JSONObject().also { j -> camera.config.forEach { (k, v) -> j.put(k, v) } })
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("cannot open the file")
         output.use { it.write(json.toString(2).toByteArray()) }
@@ -46,7 +44,6 @@ object Backup {
         require(json.optString("app") == ID) { "not a Galaxy Control backup" }
         val c = json.getJSONObject("config")
         val u = json.getJSONObject("ui")
-        val r = json.optJSONObject("ring") ?: JSONObject()
         fun set(key: String): Set<String> {
             val array = c.optJSONArray(key) ?: return emptySet()
             return (0 until array.length()).map { array.getString(it) }.toSet()
@@ -68,9 +65,6 @@ object Backup {
         )
         val camera = json.optJSONObject("camera")
         val values = camera?.keys()?.asSequence()?.associateWith { camera.getString(it) } ?: emptyMap()
-        val ring = DownloadRing.Prefs(
-            r.optInt("color"), r.optDouble("size", 3.0).toFloat(), r.optDouble("offset", 0.0).toFloat(),
-        )
-        return Data(state, ui, values, ring)
+        return Data(state, ui, values)
     }
 }

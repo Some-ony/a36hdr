@@ -14,4 +14,8 @@
 - App selection moved to Settings (HDR, and 120/60 Hz per app).
 - Card styles: Flat, Glass, Liquid. Vibration feedback. Save/restore settings.
 - Camera beta switches: portrait effects, extra zoom, Camera Assistant.
-- Download ring around the camera hole. Idea from hxreborn/punch-hole-download-progress (GPL-3.0); no code copied.
+
+## 14.0
+- Download ring removed. Author credit and a hidden game.
+
+by Mohammad Asaad Khayata
