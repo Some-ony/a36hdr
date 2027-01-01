@@ -1,24 +1,52 @@
-# Galaxy Control
+# Galaxy Control 15.0
 
-موديول LSPosed لهاتف SM-A366B (البناء A366BXXSDDZK4، Android 17).
+Android app and LSPosed module for the Samsung Galaxy A36 5G.
+By Mohammad Asaad Khayata · Telegram [@asaadkhy](https://t.me/asaadkhy)
 
-- لا يعدّل أي قسم من النظام. الأثر الوحيد خارج التطبيق مفتاح `a36hdr_system_boot` في Settings.Global.
-- مفتاح الطوارئ: `su -c setprop persist.a36hdr.disable 1` ثم إعادة التشغيل.
-- بعد تحديث النظام قد تتغير الكلاسات. راجع السجلات بحثاً عن `hook FAILED`.
-- مفتاح التوقيع `app/debug.keystore` للتطوير فقط. أبقِ المستودع خاصاً.
+## Requirements
+- SM-A366B (built for A366BXXSDDZK4, Android 17)
+- Root (KernelSU or Magisk)
+- LSPosed, for HDR and per-app refresh rate
 
-## الإصدار 2.0
-خمس شاشات: الرئيسية، التطبيقات، الفحص، السجلات، الإعدادات.
+## Features
+**Home**
+- HDR on/off, refresh rate (120 Hz / 60 Hz / system), camera module status
+- Module status and live display information
 
-## 13.0
-- App selection moved to Settings (HDR, and 120/60 Hz per app).
-- Card styles: Flat, Glass, Liquid. Vibration feedback. Save/restore settings.
-- Camera beta switches: portrait effects, extra zoom, Camera Assistant.
+**Camera** (bundled Asaadkhy Camera module 1.6)
+- Core pack: 50MP, Pro video, HDR10+, hyperlapse, 4K60 entry
+- Photo: extra photo features, RAW/DNG, AI 50MP and bokeh
+- Video: Super Steady 60fps, dual recording, LOG, horizon lock, front Super Steady, hide unbacked modes
+- Beta: portrait effects, 20x digital zoom, Camera Assistant features
+- All options: search and change the entries of the phone's camera-feature.xml
+- Restore stock camera
 
-## 14.0
-- Download ring removed. Author credit and a hidden game.
+**Check**
+- HDR playback check, Camera2 check per lens, hardware capabilities
 
-by Mohammad Asaad Khayata
+**Settings**
+- Per-app HDR, and per-app 120/60 Hz
+- HDR headroom, cinema mode and other HDR options
+- System animation speed
+- Arabic and English, light/dark/pitch black, dynamic colour
+- Flat, Glass and Liquid styles, vibration feedback
+- Save and restore settings
+- Kill switch, reboot, reset to defaults
 
-## 15.0
-- Camera: every option in the phone's camera-feature.xml can be changed (module v1.6).
+**Also:** Quick Settings refresh rate tile, built-in logs.
+
+## Install
+1. Install the APK.
+2. In LSPosed enable the module, tick System Framework, Galaxy Control and your apps, then reboot.
+3. For camera features: Camera tab, Install module, reboot, choose options, Patch.
+
+## Recovery
+- Camera problems: use "Remove all my changes" or "Restore stock camera".
+- Hooks: `su -c setprop persist.a36hdr.disable 1`, then reboot.
+
+## Limits
+- No system partition is modified.
+- Does not turn SDR into real HDR, add Dolby Vision, or raise peak brightness.
+- Headroom works by dimming SDR.
+- 4K60 may not be real. Front Super Steady likely does not work.
+- Changing camera options can crash the camera app. Use at your own risk.
