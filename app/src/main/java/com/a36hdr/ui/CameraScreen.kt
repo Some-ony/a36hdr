@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,11 @@ fun CameraScreen(notify: (String) -> Unit) {
     var log by remember { mutableStateOf("") }
     var askPatch by remember { mutableStateOf(false) }
     var askRestore by remember { mutableStateOf(false) }
+    var allOptions by rememberSaveable { mutableStateOf(false) }
+    if (allOptions) {
+        CameraFlagsScreen(notify) { allOptions = false }
+        return
+    }
 
     suspend fun reload() {
         val next = withContext(Dispatchers.IO) { CameraModule.status() }
@@ -121,6 +127,15 @@ fun CameraScreen(notify: (String) -> Unit) {
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         ) { Text(if (current.installed) tr("تحديث الموديول", "Update module") else tr("تثبيت الموديول", "Install module")) }
+                    }
+                }
+            }
+            if (current.installed && !current.outdated && !current.pendingReboot) {
+                item {
+                    Section(tr("متقدم", "Advanced"), Icons.Filled.Build) {
+                        OutlinedButton(onClick = { allOptions = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            Text(tr("كل خيارات ملف الكاميرا", "All options in the camera file"))
+                        }
                     }
                 }
             }

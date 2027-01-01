@@ -9,13 +9,13 @@ import java.io.File
  * them, so no partition is written.
  */
 object CameraModule {
-    private const val DIR = "/data/adb/modules/asaadkhy_camera"
+    const val DIR = "/data/adb/modules/asaadkhy_camera"
     private const val PENDING_DIR = "/data/adb/modules_update/asaadkhy_camera"
     private const val CONF = "/sdcard/Asaadkhy.conf"
     private const val ASSET = "Asaadkhy_Camera.zip"
 
     /** versionCode of the bundled module; an older installed one is offered an update. */
-    private const val BUNDLED_VERSION = 15
+    private const val BUNDLED_VERSION = 16
 
     /** Keys and defaults as written by the module's common.sh. */
     val DEFAULTS = mapOf(
@@ -94,5 +94,5 @@ object CameraModule {
 
     /** The module's own rollback: unmounts, disables the module and clears camera app prefs. */
     fun restore(context: Context): RootResult =
-        root("sh $DIR/rollback.sh 2>&1", 60).also { AppLog.result(context, "camera restore", it) }
+        root("rm -f /sdcard/Asaadkhy_custom.flags; sh $DIR/rollback.sh 2>&1", 60).also { AppLog.result(context, "camera restore", it) }
 }

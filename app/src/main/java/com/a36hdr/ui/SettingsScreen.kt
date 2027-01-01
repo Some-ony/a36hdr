@@ -259,7 +259,7 @@ fun SettingsScreen(
         }
         item {
             Section(tr("حول", "About"), Icons.Filled.Person) {
-                LinkRow("Galaxy Control", tr("الإصدار 14.0", "Version 14.0") + "\nby Mohammad Asaad Khayata") {
+                LinkRow("Galaxy Control", tr("الإصدار 15.0", "Version 15.0") + "\nby Mohammad Asaad Khayata") {
                     taps++
                     if (taps >= 7) {
                         taps = 0

@@ -19,3 +19,6 @@
 - Download ring removed. Author credit and a hidden game.
 
 by Mohammad Asaad Khayata
+
+## 15.0
+- Camera: every option in the phone's camera-feature.xml can be changed (module v1.6).
